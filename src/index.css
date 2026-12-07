@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+/* Colors taken from the Power of Atty / Ubec Mags logo: carbon black, chrome silver, signal red. */
+@theme {
+  --color-bg: #0A0A0B;
+  --color-panel: #121215;
+  --color-panel-2: #1A1A1F;
+  --color-line: #2A2A31;
+  --color-chrome: #D7DADF;
+  --color-muted: #8A8F99;
+  --color-subtle: #5A5E67;
+  --color-red: #E3122B;
+  --color-red-bright: #FF2A3F;
+  --color-red-deep: #8E0A19;
+  --color-fastest: #A855F7;
+  --color-good: #22C55E;
+  --font-sans: "Titillium Web", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background-color: var(--color-bg);
+    background-image:
+      radial-gradient(ellipse at top, rgba(227, 18, 43, 0.12), transparent 55%);
+    background-attachment: fixed;
+    color: var(--color-chrome);
+    font-family: var(--font-sans);
+    margin: 0;
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input, select, button { font: inherit; }
+}
+
+@layer utilities {
+  .tnum { font-variant-numeric: tabular-nums; }
+  .chrome-text {
+    background: linear-gradient(180deg, #ffffff 0%, #c9ccd2 55%, #8d9199 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .red-glow { box-shadow: 0 0 24px rgba(227, 18, 43, 0.35); }
+}
+
+@keyframes flash-improve {
+  0% { background-color: rgba(34, 197, 94, 0.45); }
+  100% { background-color: transparent; }
+}
+.flash-improve { animation: flash-improve 3s ease-out; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.pulse-dot { animation: pulse-dot 1.4s ease-in-out infinite; }

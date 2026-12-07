@@ -1,0 +1,168 @@
+rules_version = '2';
+
+// Power of Atty Timing: Firestore security rules.
+// Publish in Firebase console → Firestore Database → Rules.
+//
+// Roles
+//  - Viewers: no login, read only.
+//  - Admin: Google account ezrajedd@gmail.com with a verified email.
+//  - Operators: Firebase custom token from /api/operator-login with claims
+//    { role: "operator", pwv: <passwordVersion> }. Changing the password bumps
+//    config/public.passwordVersion, which voids every older operator token here.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.get('email', '').lower() == 'ezrajedd@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function passwordVersion() {
+      return get(/databases/$(database)/documents/config/public).data.get('passwordVersion', 0);
+    }
+
+    function isOperator() {
+      return request.auth != null
+        && request.auth.token.get('role', '') == 'operator'
+        && request.auth.token.get('pwv', -1) == passwordVersion();
+    }
+
+    function eventDoc(eventId) {
+      return get(/databases/$(database)/documents/events/$(eventId)).data;
+    }
+
+    // Admin always; operators only while the event is open.
+    function canEditEvent(eventId) {
+      return isAdmin() || (isOperator() && eventDoc(eventId).status == 'open');
+    }
+
+    function str(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+
+    function validClass(c) {
+      return c in ['Street', 'Super Street', 'Mod', 'Pro-Mod', 'Open', 'EV'];
+    }
+
+    function validLap(lap, sessionCount) {
+      return lap is map
+        && lap.keys().hasAll(['session', 'lapNumber', 'status', 'timeMs', 'penaltySec', 'excluded', 'enteredAt'])
+        && lap.keys().hasOnly(['session', 'lapNumber', 'status', 'timeMs', 'penaltySec', 'excluded', 'enteredAt'])
+        && lap.session is int && lap.session >= 1 && lap.session <= sessionCount
+        && lap.lapNumber is int && lap.lapNumber >= 1 && lap.lapNumber <= 50
+        && lap.status in ['time', 'DNF', 'DNS']
+        && ((lap.status == 'time' && lap.timeMs is int && lap.timeMs >= 0)
+            || (lap.status != 'time' && lap.timeMs == null))
+        && lap.penaltySec is int && lap.penaltySec >= 0 && lap.penaltySec <= 60
+        && lap.excluded is bool
+        && lap.enteredAt is int;
+    }
+
+    // A changed lap key is valid if it was deleted or holds a valid lap.
+    function lapKeyOk(laps, key, sessionCount) {
+      return !(key in laps) || validLap(laps[key], sessionCount);
+    }
+
+    // Rules cannot loop, so a write may touch at most 2 laps (a save, or an
+    // exclusion swap); each touched lap is validated.
+    function changedLapsOk(newLaps, oldLaps, sessionCount) {
+      let keys = newLaps.diff(oldLaps).affectedKeys().toList();
+      return keys.size() <= 2
+        && (keys.size() < 1 || lapKeyOk(newLaps, keys[0], sessionCount))
+        && (keys.size() < 2 || lapKeyOk(newLaps, keys[1], sessionCount));
+    }
+
+    function validEntryFields(d) {
+      return d.keys().hasAll(['carNumber', 'driverName', 'car', 'class', 'isHidden', 'laps', 'updatedAt'])
+        && d.keys().hasOnly(['carNumber', 'driverName', 'car', 'class', 'isHidden', 'laps', 'updatedAt'])
+        && str(d.carNumber, 1, 10)
+        && str(d.driverName, 1, 60)
+        && str(d.car, 0, 60)
+        && validClass(d.class)
+        && d.isHidden is bool
+        && d.laps is map
+        && d.updatedAt == request.time;
+    }
+
+    function validOnTrack(v, sessionCount) {
+      return v == null
+        || (v is map && v.keys().hasOnly(['entryId', 'session']) && v.keys().hasAll(['entryId', 'session'])
+            && str(v.entryId, 1, 64) && v.session is int && v.session >= 1 && v.session <= sessionCount);
+    }
+
+    function validEventFields(d) {
+      return d.keys().hasAll(['name', 'date', 'venue', 'status', 'sessionCount', 'onTrack', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['name', 'date', 'venue', 'status', 'sessionCount', 'onTrack', 'createdAt', 'updatedAt'])
+        && str(d.name, 1, 100)
+        && str(d.date, 0, 10)
+        && str(d.venue, 0, 100)
+        && d.status in ['open', 'final']
+        && d.sessionCount is int && d.sessionCount >= 0 && d.sessionCount <= 50
+        && validOnTrack(d.onTrack, d.sessionCount)
+        && d.updatedAt == request.time;
+    }
+
+    // ---------- config ----------
+    match /config/public {
+      allow read: if true;
+      // passwordVersion is only ever changed by the server (Admin SDK).
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['currentEventId'])
+        && (request.resource.data.currentEventId == null || str(request.resource.data.currentEventId, 1, 64));
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentEventId'])
+        && (request.resource.data.currentEventId == null || str(request.resource.data.currentEventId, 1, 64));
+    }
+
+    // ---------- secrets: server only ----------
+    match /secrets/{doc} {
+      allow read, write: if false;
+    }
+
+    // ---------- events ----------
+    match /events/{eventId} {
+      allow read: if true;
+
+      allow create: if isAdmin()
+        && validEventFields(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+
+      allow delete: if isAdmin();
+
+      allow update: if validEventFields(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          isAdmin()
+          || (
+            // Operators: start the next session and set/clear On Track, only while open.
+            isOperator()
+            && resource.data.status == 'open'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sessionCount', 'onTrack', 'updatedAt'])
+            && (request.resource.data.sessionCount == resource.data.sessionCount
+                || request.resource.data.sessionCount == resource.data.sessionCount + 1)
+          )
+        );
+
+      // ---------- entries ----------
+      match /entries/{entryId} {
+        allow read: if true;
+
+        allow create: if canEditEvent(eventId)
+          && validEntryFields(request.resource.data)
+          && request.resource.data.laps.keys().size() <= 2
+          && changedLapsOk(request.resource.data.laps, {}, eventDoc(eventId).sessionCount);
+
+        allow update: if canEditEvent(eventId)
+          && validEntryFields(request.resource.data)
+          && changedLapsOk(request.resource.data.laps, resource.data.laps, eventDoc(eventId).sessionCount);
+
+        // Entries are hidden, not deleted; deleting is the admin's event reset.
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Everything else is denied by default.
+  }
+}

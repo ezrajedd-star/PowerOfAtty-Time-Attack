@@ -1,0 +1,50 @@
+import type { CarClass } from './lib/classes';
+
+export type LapStatus = 'time' | 'DNF' | 'DNS';
+
+export interface Lap {
+  session: number;
+  lapNumber: number;
+  status: LapStatus;
+  /** Raw lap time in ms; null for DNF/DNS. */
+  timeMs: number | null;
+  penaltySec: number;
+  excluded: boolean;
+  /** Epoch ms when the lap was entered. */
+  enteredAt: number;
+}
+
+export interface Entry {
+  id: string;
+  carNumber: string;
+  driverName: string;
+  car: string;
+  class: CarClass;
+  isHidden: boolean;
+  laps: Record<string, Lap>;
+}
+
+export interface OnTrack {
+  entryId: string;
+  session: number;
+}
+
+export type EventStatus = 'open' | 'final';
+
+export interface RaceEvent {
+  id: string;
+  name: string;
+  date: string; // YYYY-MM-DD
+  venue: string;
+  status: EventStatus;
+  sessionCount: number;
+  onTrack: OnTrack | null;
+  createdAtMs: number | null;
+}
+
+export interface PublicConfig {
+  currentEventId: string | null;
+  passwordVersion: number;
+}
+
+export type Role = 'admin' | 'operator' | null;
