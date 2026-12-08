@@ -65,24 +65,32 @@ service cloud.firestore {
       return !(key in laps) || validLap(laps[key], sessionCount);
     }
 
-    // Rules cannot loop, so a write may touch at most 2 laps (a save, or an
-    // exclusion swap); each touched lap is validated.
-    function changedLapsOk(newLaps, oldLaps, sessionCount) {
-      let keys = newLaps.diff(oldLaps).affectedKeys().toList();
-      return keys.size() <= 2
-        && (keys.size() < 1 || lapKeyOk(newLaps, keys[0], sessionCount))
-        && (keys.size() < 2 || lapKeyOk(newLaps, keys[1], sessionCount));
+    // Rules cannot loop over map keys, and a set of changed keys cannot be
+    // indexed. So every write that changes laps also lists the lap ids it
+    // changed in `touchedLaps` (at most 4: a save, an edit, a delete, or an
+    // exclusion that brings other laps back). The changed keys must all be in
+    // that list, and each listed lap is validated.
+    function changedLapsOk(d, oldLaps, sessionCount) {
+      let changed = d.laps.diff(oldLaps).affectedKeys();
+      let t = d.get('touchedLaps', []);
+      return changed.size() == 0
+        || (t is list && t.size() <= 4 && changed.hasOnly(t)
+            && (t.size() < 1 || lapKeyOk(d.laps, t[0], sessionCount))
+            && (t.size() < 2 || lapKeyOk(d.laps, t[1], sessionCount))
+            && (t.size() < 3 || lapKeyOk(d.laps, t[2], sessionCount))
+            && (t.size() < 4 || lapKeyOk(d.laps, t[3], sessionCount)));
     }
 
     function validEntryFields(d) {
       return d.keys().hasAll(['carNumber', 'driverName', 'car', 'class', 'isHidden', 'laps', 'updatedAt'])
-        && d.keys().hasOnly(['carNumber', 'driverName', 'car', 'class', 'isHidden', 'laps', 'updatedAt'])
+        && d.keys().hasOnly(['carNumber', 'driverName', 'car', 'class', 'isHidden', 'laps', 'touchedLaps', 'updatedAt'])
         && str(d.carNumber, 1, 10)
         && str(d.driverName, 1, 60)
         && str(d.car, 0, 60)
         && validClass(d.class)
         && d.isHidden is bool
         && d.laps is map
+        && (!('touchedLaps' in d) || (d.touchedLaps is list && d.touchedLaps.size() <= 4))
         && d.updatedAt == request.time;
     }
 
@@ -152,11 +160,11 @@ service cloud.firestore {
         allow create: if canEditEvent(eventId)
           && validEntryFields(request.resource.data)
           && request.resource.data.laps.keys().size() <= 2
-          && changedLapsOk(request.resource.data.laps, {}, eventDoc(eventId).sessionCount);
+          && changedLapsOk(request.resource.data, {}, eventDoc(eventId).sessionCount);
 
         allow update: if canEditEvent(eventId)
           && validEntryFields(request.resource.data)
-          && changedLapsOk(request.resource.data.laps, resource.data.laps, eventDoc(eventId).sessionCount);
+          && changedLapsOk(request.resource.data, resource.data.laps, eventDoc(eventId).sessionCount);
 
         // Entries are hidden, not deleted; deleting is the admin's event reset.
         allow delete: if isAdmin();

@@ -117,12 +117,13 @@ events/{eventId}                   { name, date, venue, status: "open"|"final", 
                                      onTrack: { entryId, session } | null, createdAt, updatedAt }
 events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, isHidden,
                                      laps: { [lapId]: { session, lapNumber, status, timeMs, penaltySec,
-                                                        excluded, enteredAt } }, updatedAt }
+                                                        excluded, enteredAt } },
+                                     touchedLaps: [lapId, ...], updatedAt }
 ```
 
 - A viewer needs two listeners per event (the event doc and its entries), plus `config/public` to know which event is current.
 - `timeMs` is `null` for DNF/DNS laps.
-- Firestore rules cannot loop, so each write may change at most 2 laps (a save, or an exclusion swap), and each changed lap is validated.
+- Firestore rules cannot loop over the laps, so every write that changes laps also lists the changed lap ids in `touchedLaps` (at most 4: a save, edit, delete or exclusion). The rules accept the write only if every changed lap is in that list, and validate each listed lap.
 
 ## Authentication
 

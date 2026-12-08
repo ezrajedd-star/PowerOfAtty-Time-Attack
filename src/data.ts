@@ -1,7 +1,8 @@
 // Firestore reads and writes. Shape:
 //   config/public                      { currentEventId, passwordVersion }
 //   events/{eventId}                   { name, date, venue, status, sessionCount, onTrack, createdAt, updatedAt }
-//   events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, isHidden, laps: {lapId: Lap}, updatedAt }
+//   events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, isHidden, laps: {lapId: Lap}, touchedLaps, updatedAt }
+// touchedLaps lists the lap ids a write changed; firestore.rules validates exactly those laps.
 import {
   collection, deleteField, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch,
   type DocumentData, type Timestamp,
@@ -90,7 +91,7 @@ const eventRef = (eventId: string) => doc(db, 'events', eventId);
 
 export async function createEntry(eventId: string, details: EntryDetails): Promise<string> {
   const id = newId();
-  await setDoc(entryRef(eventId, id), { ...cleanDetails(details), isHidden: false, laps: {}, updatedAt: serverTimestamp() });
+  await setDoc(entryRef(eventId, id), { ...cleanDetails(details), isHidden: false, laps: {}, touchedLaps: [], updatedAt: serverTimestamp() });
   return id;
 }
 
@@ -100,6 +101,7 @@ export async function createEntryWithLap(eventId: string, entryId: string, detai
     ...cleanDetails(details),
     isHidden: false,
     laps: { [lapId]: lap },
+    touchedLaps: [lapId],
     updatedAt: serverTimestamp(),
   });
 }
@@ -118,17 +120,17 @@ export async function setEntryHidden(eventId: string, entryId: string, isHidden:
  */
 export async function saveLap(event: RaceEvent, entryId: string, lapId: string, lap: Lap) {
   const batch = writeBatch(db);
-  batch.update(entryRef(event.id, entryId), { [`laps.${lapId}`]: lap, updatedAt: serverTimestamp() });
+  batch.update(entryRef(event.id, entryId), { [`laps.${lapId}`]: lap, touchedLaps: [lapId], updatedAt: serverTimestamp() });
   if (event.onTrack?.entryId === entryId) batch.update(eventRef(event.id), { onTrack: null, updatedAt: serverTimestamp() });
   await batch.commit();
 }
 
 export async function deleteLap(eventId: string, entryId: string, lapId: string) {
-  await updateDoc(entryRef(eventId, entryId), { [`laps.${lapId}`]: deleteField(), updatedAt: serverTimestamp() });
+  await updateDoc(entryRef(eventId, entryId), { [`laps.${lapId}`]: deleteField(), touchedLaps: [lapId], updatedAt: serverTimestamp() });
 }
 
 export async function setLapsExcluded(eventId: string, entryId: string, changes: Record<string, boolean>) {
-  const update: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  const update: Record<string, unknown> = { touchedLaps: Object.keys(changes), updatedAt: serverTimestamp() };
   for (const [lapId, excluded] of Object.entries(changes)) update[`laps.${lapId}.excluded`] = excluded;
   await updateDoc(entryRef(eventId, entryId), update);
 }
