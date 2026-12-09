@@ -56,6 +56,7 @@ export default defineConfig(({ mode }) => {
       devApi(env),
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: false,
         includeAssets: ['favicon.ico', 'favicon.png', 'apple-touch-icon.png', 'logo-lockup.webp', 'logo-ubec-mags.webp'],
         manifest: {
           name: 'Power of Atty Timing',
