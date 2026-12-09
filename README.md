@@ -81,7 +81,7 @@ npm run build      # production build into dist/
 npm run preview    # serve the production build
 ```
 
-Node.js 20 or later.
+Node.js 24 (pinned in `package.json` "engines", which Vercel follows). The Firebase Admin libraries need a Node version that can load ES modules from CommonJS; on an older runtime the login functions fail to start.
 
 ## Project layout
 
