@@ -1,7 +1,7 @@
 // Request -> Response handlers for the Vercel Functions in api/ (also served by the
 // Vite dev server). Only the Admin SDK touches secrets/*.
 import { FieldValue } from 'firebase-admin/firestore';
-import { adminAuth, adminDb, adminEmail, ConfigError } from './firebaseAdmin.js';
+import { adminDb, adminEmail, ConfigError, createCustomToken, verifyIdToken } from './firebaseAdmin.js';
 import { hashPassword, validateNewPassword, verifyPassword, type StoredPassword } from './password.js';
 import { attemptsLeft, checkRateLimit, clientIp, formatWait, hashIp, recordFailure, type RateRecord } from './rateLimit.js';
 
@@ -71,7 +71,7 @@ export async function handleOperatorLogin(req: Request): Promise<Response> {
 
     if (rateSnap.exists) await rateRef.delete();
     const pwv = Number(cfgSnap.data()?.passwordVersion ?? 0);
-    const token = await adminAuth().createCustomToken(OPERATOR_UID, { role: 'operator', pwv });
+    const token = await createCustomToken(OPERATOR_UID, { role: 'operator', pwv });
     return json(200, { token });
   } catch (err) {
     return serverError(err);
@@ -87,8 +87,9 @@ export async function handleSetOperatorPassword(req: Request): Promise<Response>
   try {
     let decoded;
     try {
-      decoded = await adminAuth().verifyIdToken(idToken);
-    } catch {
+      decoded = await verifyIdToken(idToken);
+    } catch (err) {
+      if (err instanceof ConfigError) throw err;
       return json(401, { error: 'UNAUTHENTICATED', message: 'Your sign-in expired. Sign in again.' });
     }
     if (decoded.email_verified !== true || (decoded.email ?? '').toLowerCase() !== adminEmail()) {

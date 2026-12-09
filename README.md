@@ -93,7 +93,9 @@ server/                       Server-only code used by api/ (and by the dev serv
   handlers.ts                 Login + set-password handlers
   password.ts                 scrypt hashing with a random salt, timingSafeEqual
   rateLimit.ts                5 failures / 10 min → 10-minute lock, per hashed IP
-  firebaseAdmin.ts            firebase-admin from FIREBASE_SERVICE_ACCOUNT
+  firebaseAdmin.ts            Firestore (firebase-admin) and tokens, from FIREBASE_SERVICE_ACCOUNT
+  tokens.ts                   Custom tokens and ID-token checks with jose (not firebase-admin/auth)
+  startupError.ts             JSON error if a function's code fails to load
 src/
   lib/timeUtils.ts            Parse and format times (pure)
   lib/standings.ts            Counting laps, best lap, ranking, gaps (pure). Used by board, big screen and CSV
@@ -138,6 +140,7 @@ events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, isHidden
   3. Firestore rules accept operator writes only when `pwv` equals `config/public.passwordVersion`.
 - **Changing the password** (`POST /api/admin/set-operator-password`, admin ID token in `Authorization: Bearer`) increments `passwordVersion`. That voids every operator token at once, and each operator device signs itself out with a message.
 - **Brute-force protection:** after 5 wrong passwords in 10 minutes from one IP, login is refused for 10 minutes. Only a hash of the IP is stored.
+- **Why not `firebase-admin/auth`:** it `require()`s `jwks-rsa`, which `require()`s the ES-module-only `jose`, and Vercel's Node runtime refuses that, so the functions crashed on start. `server/tokens.ts` signs the custom token with the service-account key and checks ID tokens against Google's public keys, using `jose` directly. Only Firestore goes through firebase-admin.
 
 ## Environment variables
 
