@@ -6,7 +6,7 @@ Competitors and spectators open the site on their phones and watch results updat
 
 ## How the event works
 
-- **Classes**, always shown in this order: Street, Super Street, Mod, Pro-Mod, Open, EV. Each class has its own badge color.
+- **Classes**, always shown in this order: Street, Super Street, Mod, Pro-Mod, Open, EV. Every class has the same plain label; there are no class colors.
 - **Entry** = car number + driver + car + class.
   - A driver can enter several classes. Each class entry has its own laps.
   - Two drivers can share one car number.
@@ -45,7 +45,8 @@ Competitors and spectators open the site on their phones and watch results updat
 
 ### Operators
 1. Tap **Operator login** and type the shared password (there is no username). The device stays signed in until **Sign out**.
-2. Open **Input Terminal**:
+2. Open **Input Terminal**. On a laptop or tablet it fits one screen with no page scrolling: the **ledger** on the left, the input form in the middle, and (on wide screens) the selected entry's laps and the entry list on the right. On a phone the form comes first and the ledger sits under it.
+   - **Ledger:** every lap input of the event, newest first, from every operator. Each row shows the time it was entered, car, driver, class, session and lap, the time (with any penalty), and whether it is **in the results**: ✓ *Best lap* or ✓ *Included*, or ✗ with the reason (*Excluded*, *4th lap: pick one to exclude*, *DNF*, *DNS*, *Hidden entry*). *Sending…* means the save hasn't reached the server yet (for example on patchy Wi-Fi); a red **Not saved** row means the server refused it. Tap a row to open that lap and fix it.
    - **Session:** defaults to the latest. Tap an earlier session to correct it. **Start Session N+1** asks for confirmation first.
    - **Entry:** type a car number or driver and pick a suggestion to fill all four fields. A new combination becomes a new entry when you save its first lap (or tap **Add without lap**). **Edit** changes details and warns about duplicates; **Hide/Show** disqualifies or restores an entry.
    - **Time:**
@@ -98,7 +99,7 @@ src/
   lib/standings.ts            Counting laps, best lap, ranking, gaps (pure). Used by board, big screen and CSV
   lib/csv.ts                  CSV export
   lib/entries.ts              Entry matching and suggestions
-  lib/classes.ts              Classes, order and badge colors
+  lib/classes.ts              Classes and their order
   data.ts                     Firestore reads and writes
   hooks/                      Auth (roles, operator sign-out on password change) and live listeners
   components/                 Board, ResultsTable, Terminal, AdminPanel, Display, ShareModal, …

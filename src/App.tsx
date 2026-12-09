@@ -34,6 +34,8 @@ export default function App() {
   const isStaff = auth.role !== null;
   const canEdit = auth.role === 'admin' || (auth.role === 'operator' && event?.status === 'open');
   const viewingPast = !!pickedEventId && pickedEventId !== config?.currentEventId;
+  // The Input Terminal fills the screen: one-line header, wide layout, no footer.
+  const compact = view === 'terminal' && isStaff && !!event;
 
   useEffect(() => {
     if (!isStaff && view !== 'board') setView('board');
@@ -54,7 +56,7 @@ export default function App() {
   const navBtn = (v: View, label: string, Icon: typeof Trophy) => (
     <button
       onClick={() => setView(v)}
-      className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-bold uppercase tracking-wider sm:flex-none sm:px-5 ${
+      className={`flex ${compact ? 'h-9' : 'h-11'} flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-bold uppercase tracking-wider sm:flex-none sm:px-4 ${
         view === v ? 'bg-white text-black' : 'text-muted hover:text-white'
       }`}
     >
@@ -63,18 +65,35 @@ export default function App() {
   );
 
   return (
-    <div className="mx-auto min-h-dvh max-w-6xl px-3 pb-10 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5">
+    <div
+      className={`mx-auto min-h-dvh px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 ${
+        compact ? 'max-w-[1800px] pb-3 md:flex md:h-dvh md:flex-col md:pb-2.5' : 'max-w-6xl pb-10'
+      }`}
+    >
       {/* Header */}
-      <header className="space-y-3">
+      <header className={compact ? 'space-y-2' : 'space-y-3'}>
         <div className="flex items-center gap-3">
-          <a href="/" onClick={e => { e.preventDefault(); pickEvent(null); setView('board'); }} className="w-40 shrink-0 sm:w-60">
+          <a href="/" onClick={e => { e.preventDefault(); pickEvent(null); setView('board'); }} className={`shrink-0 ${compact ? 'w-32 lg:w-40' : 'w-40 sm:w-60'}`}>
             <LogoBar className="w-full" />
           </a>
+          {compact && (
+            <>
+              <nav className="hidden gap-1 rounded-xl border border-line bg-panel p-1 md:flex">
+                {navBtn('board', 'Results', Trophy)}
+                {navBtn('terminal', 'Input Terminal', Timer)}
+                {auth.role === 'admin' && navBtn('admin', 'Admin', Settings)}
+              </nav>
+              <div className="hidden min-w-0 items-center gap-2 lg:flex">
+                <span className="truncate text-sm font-bold uppercase tracking-wide text-white">{event.name}</span>
+                <StatusBadge event={event} />
+              </div>
+            </>
+          )}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
             <button className={btn('ghost', 'sm')} onClick={() => setShowShare(true)} aria-label="Share">
               <QrCode size={16} /> <span className="hidden sm:inline">Share</span>
             </button>
-            <a className={`${btn('ghost', 'sm')} hidden sm:inline-flex`} href={`/display${pickedEventId ? `?event=${pickedEventId}` : ''}`}>
+            <a className={`${btn('ghost', 'sm')} max-sm:hidden!`} href={`/display${pickedEventId ? `?event=${pickedEventId}` : ''}`}>
               <Monitor size={16} /> Big screen
             </a>
             {isStaff ? (
@@ -104,7 +123,7 @@ export default function App() {
           </div>
         )}
 
-        {event && (
+        {event && !compact && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-panel/80 p-3">
             <EventInfo event={event} />
             <div className="flex items-center gap-2">
@@ -124,7 +143,7 @@ export default function App() {
         {event && view !== 'terminal' && <OnTrackBanner event={event} entries={entries} />}
 
         {isStaff && (
-          <nav className="flex gap-1 rounded-xl border border-line bg-panel p-1">
+          <nav className={`flex gap-1 rounded-xl border border-line bg-panel p-1 ${compact ? 'md:hidden' : ''}`}>
             {navBtn('board', 'Results', Trophy)}
             {navBtn('terminal', 'Input Terminal', Timer)}
             {auth.role === 'admin' && navBtn('admin', 'Admin', Settings)}
@@ -132,7 +151,7 @@ export default function App() {
         )}
       </header>
 
-      <main className="mt-4">
+      <main className={compact ? 'mt-1.5 md:mt-2 md:min-h-0 md:flex-1' : 'mt-4'}>
         {(configError || error) && (
           <p className="mb-3 rounded-lg border border-red/40 bg-red/10 p-3 text-sm text-red-bright">
             Can't reach the live data: {errorMessage(configError || error)}
@@ -166,7 +185,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="mt-10 flex flex-col items-center gap-3 text-center text-[11px] uppercase tracking-wider text-subtle">
+      <footer className={`mt-10 flex-col ${compact ? 'hidden' : 'flex'} items-center gap-3 text-center text-[11px] uppercase tracking-wider text-subtle`}>
         <img src="/logo-ubec-mags.webp" alt="Ubec Mags" className="h-6 w-auto opacity-80" />
         <span>Power of Atty Time Attack · Live timing</span>
         {!isStaff && auth.ready && (

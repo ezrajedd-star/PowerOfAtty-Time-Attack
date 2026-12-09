@@ -1,15 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { CLASS_COLORS, type CarClass } from '../lib/classes';
+import type { CarClass } from '../lib/classes';
 
+/** Class label. Every class looks the same: a plain outlined tag, no color per class. */
 export function ClassBadge({ cls, size = 'sm' }: { cls: CarClass; size?: 'sm' | 'lg' }) {
-  const c = CLASS_COLORS[cls];
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-sm font-bold uppercase leading-none tracking-wide ${
+      className={`inline-flex items-center whitespace-nowrap rounded-sm border border-chrome/35 font-bold uppercase leading-none tracking-wide text-chrome ${
         size === 'lg' ? 'px-2 py-1 text-[0.8em]' : 'px-1.5 py-0.5 text-[10px]'
       }`}
-      style={{ backgroundColor: c.bg, color: c.fg }}
     >
       {cls}
     </span>

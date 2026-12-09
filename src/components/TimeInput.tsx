@@ -16,30 +16,31 @@ export const TimeFields = forwardRef<
     onEnter?: () => void;
     disabled?: boolean;
     showError: boolean;
+    /** Smaller boxes and a one-line hint, for the Input Terminal. */
+    compact?: boolean;
   }
->(function TimeFields({ minutes, seconds, penalty, onMinutes, onSeconds, onEnter, disabled, showError }, ref) {
+>(function TimeFields({ minutes, seconds, penalty, onMinutes, onSeconds, onEnter, disabled, showError, compact }, ref) {
   const parsed = parseLapTime(minutes, seconds);
-  const box =
-    'tnum h-16 rounded-lg border bg-bg text-center text-3xl font-bold text-white placeholder:text-subtle focus:outline-none disabled:opacity-40';
+  const box = `tnum ${compact ? 'h-11 text-[1.6rem] md:h-12' : 'h-16 text-3xl'} rounded-lg border bg-bg text-center font-bold text-white placeholder:text-subtle focus:outline-none disabled:opacity-40`;
   const err = showError && seconds.trim() !== '' && !parsed.ok;
   return (
-    <div className="space-y-2">
+    <div className={compact ? 'space-y-1' : 'space-y-2'}>
       <div className="flex items-end gap-2">
-        <label className="w-20 shrink-0">
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted">Min</span>
+        <label className={`${compact ? 'w-16' : 'w-20'} shrink-0`}>
+          <span className={`mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted ${compact ? 'max-md:hidden' : ''}`}>Min</span>
           <input
             value={minutes}
             onChange={e => onMinutes(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
             inputMode="numeric"
-            className={`${box} w-full border-line focus:border-red`}
+            className={`${box} w-full border-line focus:border-chrome`}
             disabled={disabled}
             aria-label="Minutes"
             onFocus={e => e.target.select()}
           />
         </label>
-        <span className="pb-4 text-3xl font-bold text-muted">:</span>
+        <span className={`${compact ? 'pb-2 text-2xl' : 'pb-4 text-3xl'} font-bold text-muted`}>:</span>
         <label className="min-w-0 flex-1">
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted">Seconds (SS.sss)</span>
+          <span className={`mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted ${compact ? 'max-md:hidden' : ''}`}>Seconds (SS.sss)</span>
           <input
             ref={ref}
             value={seconds}
@@ -55,16 +56,16 @@ export const TimeFields = forwardRef<
             autoComplete="off"
             autoFocus
             placeholder="45.123"
-            className={`${box} w-full ${err ? 'border-red' : 'border-line focus:border-red'}`}
+            className={`${box} w-full ${err ? 'border-red' : 'border-line focus:border-chrome'}`}
             disabled={disabled}
             aria-label="Seconds"
             aria-invalid={err}
           />
         </label>
       </div>
-      <div className="tnum min-h-6 text-center text-lg font-bold">
+      <div className={`tnum text-center font-bold ${compact ? 'min-h-5 text-base' : 'min-h-6 text-lg'}`}>
         {seconds.trim() === '' ? (
-          <span className="text-sm font-semibold text-subtle">Type the seconds, e.g. 45.123 (or 1:02.345)</span>
+          <span className={`${compact ? 'text-xs' : 'text-sm'} font-semibold text-subtle`}>Type the seconds, e.g. 45.123 (or 1:02.345)</span>
         ) : parsed.ok ? (
           <span className="text-white">
             {formatTime(parsed.ms)}
@@ -82,15 +83,17 @@ export const TimeFields = forwardRef<
   );
 });
 
-export function PenaltyStepper({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled?: boolean }) {
-  const step = 'flex h-14 w-16 items-center justify-center rounded-lg bg-panel-2 text-white active:bg-line disabled:opacity-30';
+export function PenaltyStepper({
+  value, onChange, disabled, compact,
+}: { value: number; onChange: (v: number) => void; disabled?: boolean; compact?: boolean }) {
+  const step = `flex ${compact ? 'h-10 w-14 md:h-11' : 'h-14 w-16'} items-center justify-center rounded-lg bg-panel-2 text-white active:bg-line disabled:opacity-30`;
   return (
     <div className="flex items-center gap-2">
-      <span className="w-20 text-[10px] font-bold uppercase leading-tight tracking-wider text-muted">Penalty (seconds)</span>
+      <span className={`${compact ? 'w-16' : 'w-20'} text-[10px] font-bold uppercase leading-tight tracking-wider text-muted`}>Penalty (seconds)</span>
       <button type="button" className={step} onClick={() => onChange(Math.max(0, value - 1))} disabled={disabled || value <= 0} aria-label="Less penalty">
         <Minus size={26} />
       </button>
-      <span className={`tnum flex-1 text-center text-3xl font-bold ${value > 0 ? 'text-red-bright' : 'text-white'}`} aria-live="polite">
+      <span className={`tnum flex-1 text-center ${compact ? 'text-2xl' : 'text-3xl'} font-bold ${value > 0 ? 'text-red-bright' : 'text-white'}`} aria-live="polite">
         {value > 0 ? `+${value}s` : '0'}
       </span>
       <button type="button" className={step} onClick={() => onChange(Math.min(MAX_PENALTY, value + 1))} disabled={disabled || value >= MAX_PENALTY} aria-label="More penalty">
