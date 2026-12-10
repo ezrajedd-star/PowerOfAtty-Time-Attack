@@ -72,7 +72,7 @@ export default function Board({ event, entries, isStaff, canEdit }: { event: Rac
         <p className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-muted">
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-fastest" /> Fastest</span>
           {tab === 'overall' && <span className="flex items-center gap-1.5"><span className="font-bold text-fastest">0:00.000</span> Class best</span>}
-          <span>Tap a row for laps</span>
+          <span>{event.bestLapsOnly ? 'Official best laps' : 'Tap a row for laps'}</span>
         </p>
       </div>
 
@@ -81,7 +81,7 @@ export default function Board({ event, entries, isStaff, canEdit }: { event: Rac
       )}
 
       {tab === 'overall' && board.overall.length > 0 && (
-        <ResultsTable results={board.overall} showClass sessionCount={event.sessionCount} highlights={overallHighlights} />
+        <ResultsTable results={board.overall} showClass sessionCount={event.sessionCount} highlights={overallHighlights} bestLapsOnly={event.bestLapsOnly} />
       )}
 
       {tab === 'class' &&
@@ -96,6 +96,7 @@ export default function Board({ event, entries, isStaff, canEdit }: { event: Rac
               showClass={false}
               sessionCount={event.sessionCount}
               highlights={{ fastest: fastestIds(c.results), flash }}
+              bestLapsOnly={event.bestLapsOnly}
             />
           </section>
         ))}

@@ -1,14 +1,19 @@
 // Firestore reads and writes. Shape:
 //   config/public                      { currentEventId, passwordVersion }
-//   events/{eventId}                   { name, date, venue, status, sessionCount, onTrack, createdAt, updatedAt }
+//   events/{eventId}                   { name, date, venue, status, sessionCount, onTrack, bestLapsOnly?, createdAt, updatedAt }
 //   events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, isHidden, laps: {lapId: Lap}, touchedLaps, updatedAt }
+//   records/{recordId}                 { driver, car, timeMs, year, class, isHidden, updatedAt }   (admin only)
 // touchedLaps lists the lap ids a write changed; firestore.rules validates exactly those laps.
 import {
-  collection, deleteField, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch,
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch,
   type DocumentData, type Timestamp,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { isCarClass, type CarClass } from './lib/classes';
+import type { TrackRecord } from './lib/records';
+import { secondsTextToMs } from './lib/records';
+import { KARTZONE_TOP_30 } from './seed/kartzoneRecords';
+import { ROTA_2025_EVENT, ROTA_2025_RESULTS } from './seed/rotaTimeAttack2025';
 import type { Entry, Lap, PublicConfig, RaceEvent } from './types';
 
 export function toEvent(id: string, d: DocumentData): RaceEvent {
@@ -21,6 +26,7 @@ export function toEvent(id: string, d: DocumentData): RaceEvent {
     sessionCount: typeof d.sessionCount === 'number' ? d.sessionCount : 0,
     onTrack: d.onTrack && typeof d.onTrack.entryId === 'string' ? { entryId: d.onTrack.entryId, session: d.onTrack.session } : null,
     createdAtMs: (d.createdAt as Timestamp | undefined)?.toMillis?.() ?? null,
+    bestLapsOnly: d.bestLapsOnly === true,
   };
 }
 
@@ -191,4 +197,121 @@ export async function resetEventEntries(eventId: string) {
     await batch.commit();
   }
   await updateDoc(eventRef(eventId), { onTrack: null, updatedAt: serverTimestamp() });
+}
+
+// ---------- track records (admin edits, everyone reads) ----------
+
+export interface RecordDetails {
+  driver: string;
+  car: string;
+  timeMs: number;
+  year: number | null;
+  class: string;
+}
+
+function cleanRecord(d: RecordDetails) {
+  return {
+    driver: d.driver.trim().replace(/\s+/g, ' ').slice(0, 60),
+    car: d.car.trim().replace(/\s+/g, ' ').slice(0, 60),
+    timeMs: Math.round(d.timeMs),
+    year: d.year,
+    class: d.class.trim().replace(/\s+/g, ' ').slice(0, 30),
+  };
+}
+
+export function listenRecords(cb: (r: TrackRecord[]) => void, onError: (e: Error) => void) {
+  return onSnapshot(
+    collection(db, 'records'),
+    snap =>
+      cb(
+        snap.docs.map(d => {
+          const x = d.data();
+          return {
+            id: d.id,
+            driver: String(x.driver ?? ''),
+            car: String(x.car ?? ''),
+            timeMs: Number(x.timeMs ?? 0),
+            year: typeof x.year === 'number' ? x.year : null,
+            class: String(x.class ?? ''),
+            isHidden: !!x.isHidden,
+          };
+        }),
+      ),
+    onError,
+  );
+}
+
+export async function createRecord(details: RecordDetails) {
+  await setDoc(doc(db, 'records', newId()), { ...cleanRecord(details), isHidden: false, updatedAt: serverTimestamp() });
+}
+
+export async function updateRecord(id: string, details: RecordDetails) {
+  await updateDoc(doc(db, 'records', id), { ...cleanRecord(details), updatedAt: serverTimestamp() });
+}
+
+export async function setRecordHidden(id: string, isHidden: boolean) {
+  await updateDoc(doc(db, 'records', id), { isHidden, updatedAt: serverTimestamp() });
+}
+
+export async function deleteRecord(id: string) {
+  await deleteDoc(doc(db, 'records', id));
+}
+
+// ---------- historical data (one-time imports, admin) ----------
+
+/** Fixed ids, so loading twice overwrites instead of duplicating. */
+const kartzoneId = (i: number) => `kartzone-top30-${String(i + 1).padStart(2, '0')}`;
+
+export async function kartzoneRecordsLoaded(): Promise<boolean> {
+  return (await getDoc(doc(db, 'records', kartzoneId(0)))).exists();
+}
+
+export async function loadKartzoneRecords() {
+  const batch = writeBatch(db);
+  KARTZONE_TOP_30.forEach((r, i) => {
+    batch.set(doc(db, 'records', kartzoneId(i)), {
+      ...cleanRecord({ driver: r.driver, car: r.car, timeMs: secondsTextToMs(r.time), year: r.year, class: r.class }),
+      isHidden: false,
+      updatedAt: serverTimestamp(),
+    });
+  });
+  await batch.commit();
+}
+
+export async function rota2025Loaded(): Promise<boolean> {
+  return (await getDoc(eventRef(ROTA_2025_EVENT.id))).exists();
+}
+
+/**
+ * Creates the finalized 2025 event with one lap (the official best) per class
+ * entry. The event is written first: the rules check entry laps against the
+ * event's session count.
+ */
+export async function loadRota2025(input: { date: string; venue: string }) {
+  const id = ROTA_2025_EVENT.id;
+  await setDoc(eventRef(id), {
+    name: ROTA_2025_EVENT.name,
+    date: input.date.slice(0, 10),
+    venue: input.venue.trim().slice(0, 100),
+    status: 'final',
+    sessionCount: 1,
+    onTrack: null,
+    bestLapsOnly: true,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  const batch = writeBatch(db);
+  const enteredAt = Date.now();
+  ROTA_2025_RESULTS.forEach((r, i) => {
+    const lapId = 'best';
+    const lap: Lap = { session: 1, lapNumber: 1, status: 'time', timeMs: secondsTextToMs(r.best), penaltySec: 0, excluded: false, enteredAt };
+    batch.set(entryRef(id, `rota2025-${String(i + 1).padStart(2, '0')}`), {
+      ...cleanDetails({ carNumber: r.carNumber, driverName: r.driver, car: r.car, class: r.cls }),
+      isHidden: false,
+      laps: { [lapId]: lap },
+      touchedLaps: [lapId],
+      updatedAt: serverTimestamp(),
+    });
+  });
+  await batch.commit();
 }

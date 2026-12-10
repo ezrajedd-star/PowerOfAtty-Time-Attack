@@ -38,7 +38,8 @@ Competitors and spectators open the site on their phones and watch results updat
 - Tap a row to see all its laps by session.
   - Rows whose best lap just improved flash green.
   - The fastest lap is purple.
-- **Events** opens past events, read-only. **Share** shows a QR code, Copy link and the phone's native share.
+- **Records** tab: the Kartzone track records, fastest first, with a class filter. Places are recomputed from the times, and ties share a place.
+- **Events** opens past events, read-only. Imported past results (the 2025 event) show official best laps only: no From/Laps columns, no lap detail. **Share** shows a QR code, Copy link and the phone's native share.
 - **Big screen** (`/display`, or `/display?event=<id>` for a past event) is a full-screen TV/projector mode.
   - It cycles Overall, then each class, every 15 seconds (`SCREEN_DURATION_MS` in `src/components/Display.tsx`), and pages through long tables.
   - A QR code sits in the corner, and the screen is kept awake (Wake Lock API).
@@ -66,6 +67,11 @@ Sign in with **Admin sign-in (Google)** (small link at the bottom) using the adm
 - **Operator password:** set it the first time, or change it. Changing it signs every operator out on every device.
 - **Create event** (name, date, venue) and **Set current** (the event the board, terminal and big screen show).
 - **Finalize** an event: the board shows FINAL RESULTS, operators can no longer change it, and On Track is cleared. **Reopen** undoes it.
+- **Edit** an event's name, date and venue.
+- **Historical data:** one-time loads, from data in `src/seed/`:
+  - **Kartzone top 30 track records** into the Records tab.
+  - **Power of Atty by Rota Time Attack (2025)** as a finalized past event (`bestLapsOnly`), one lap per class entry. The current event doesn't change.
+- **Records tab:** Add record, and Edit, Hide/Show or Delete each record. Hidden records stay listed for the admin, greyed out, but viewers don't see them and they aren't ranked.
 - **Reset data:** deletes one event's entries and laps.
   - It offers a JSON backup download first and asks twice; the final button is locked for 3 seconds.
   - The event itself and all other events are kept.
@@ -117,12 +123,16 @@ tests/                        Vitest tests
 config/public                      { currentEventId, passwordVersion }       public read; admin write (passwordVersion: server only)
 secrets/*                          operator password hash, login rate-limit  no client access
 events/{eventId}                   { name, date, venue, status: "open"|"final", sessionCount,
-                                     onTrack: { entryId, session } | null, createdAt, updatedAt }
+                                     onTrack: { entryId, session } | null, bestLapsOnly?, createdAt, updatedAt }
 events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, isHidden,
                                      laps: { [lapId]: { session, lapNumber, status, timeMs, penaltySec,
                                                         excluded, enteredAt } },
                                      touchedLaps: [lapId, ...], updatedAt }
+records/{recordId}                 { driver, car, timeMs, year | null, class, isHidden, updatedAt }
+                                                                             public read; admin write
 ```
+
+- Record classes are free text: the track records use their own names (Open, Proto, Modified, ...), not the six event classes.
 
 - A viewer needs two listeners per event (the event doc and its entries), plus `config/public` to know which event is current.
 - `timeMs` is `null` for DNF/DNS laps.

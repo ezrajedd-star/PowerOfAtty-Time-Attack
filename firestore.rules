@@ -102,7 +102,8 @@ service cloud.firestore {
 
     function validEventFields(d) {
       return d.keys().hasAll(['name', 'date', 'venue', 'status', 'sessionCount', 'onTrack', 'createdAt', 'updatedAt'])
-        && d.keys().hasOnly(['name', 'date', 'venue', 'status', 'sessionCount', 'onTrack', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['name', 'date', 'venue', 'status', 'sessionCount', 'onTrack', 'bestLapsOnly', 'createdAt', 'updatedAt'])
+        && (!('bestLapsOnly' in d) || d.bestLapsOnly is bool)
         && str(d.name, 1, 100)
         && str(d.date, 0, 10)
         && str(d.venue, 0, 100)
@@ -169,6 +170,23 @@ service cloud.firestore {
         // Entries are hidden, not deleted; deleting is the admin's event reset.
         allow delete: if isAdmin();
       }
+    }
+
+    // ---------- track records: everyone reads, only the admin writes ----------
+    match /records/{recordId} {
+      allow read: if true;
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['driver', 'car', 'timeMs', 'year', 'class', 'isHidden', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['driver', 'car', 'timeMs', 'year', 'class', 'isHidden', 'updatedAt'])
+        && str(request.resource.data.driver, 1, 60)
+        && str(request.resource.data.car, 0, 60)
+        && request.resource.data.timeMs is int && request.resource.data.timeMs > 0 && request.resource.data.timeMs < 3600000
+        && (request.resource.data.year == null
+            || (request.resource.data.year is int && request.resource.data.year >= 1950 && request.resource.data.year <= 2100))
+        && str(request.resource.data.class, 0, 30)
+        && request.resource.data.isHidden is bool
+        && request.resource.data.updatedAt == request.time;
     }
 
     // Everything else is denied by default.

@@ -40,6 +40,8 @@ export interface RaceEvent {
   sessionCount: number;
   onTrack: OnTrack | null;
   createdAtMs: number | null;
+  /** Imported past results: one official best lap per entry, no lap-by-lap detail. */
+  bestLapsOnly: boolean;
 }
 
 export interface PublicConfig {

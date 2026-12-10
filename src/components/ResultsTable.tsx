@@ -23,11 +23,14 @@ export default function ResultsTable({
   showClass,
   sessionCount,
   highlights,
+  bestLapsOnly = false,
 }: {
   results: EntryResult[];
   showClass: boolean;
   sessionCount: number;
   highlights: Highlights;
+  /** Imported past results: no lap detail, so no From/Laps and no expanding. */
+  bestLapsOnly?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const cols = showClass ? COLS_WITH_CLASS : COLS_NO_CLASS;
@@ -42,11 +45,11 @@ export default function ResultsTable({
         <span>Car</span>
         {showClass && <span>Class</span>}
         <span className="text-right">Best lap</span>
-        <span>From</span>
+        <span>{bestLapsOnly ? '' : 'From'}</span>
         <span className="text-right">Pen</span>
         <span className="text-right">Gap</span>
         <span className="text-right">Int</span>
-        <span className="text-right">Laps</span>
+        <span className="text-right">{bestLapsOnly ? '' : 'Laps'}</span>
       </div>
       {results.map(r => {
         const id = r.entry.id;
@@ -67,8 +70,8 @@ export default function ResultsTable({
         return (
           <div key={id} className={`border-b border-line/70 last:border-b-0 ${highlights.flash.has(id) ? 'flash-improve' : ''}`}>
             <button
-              onClick={() => setOpen(isOpen ? null : id)}
-              aria-expanded={isOpen}
+              onClick={() => !bestLapsOnly && setOpen(isOpen ? null : id)}
+              aria-expanded={bestLapsOnly ? undefined : isOpen}
               className={`tnum grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 px-3 py-2.5 text-left hover:bg-white/[0.03] md:gap-2 md:py-2 ${cols}`}
             >
               {/* Pos */}
@@ -85,8 +88,8 @@ export default function ResultsTable({
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
                   {showClass && <ClassBadge cls={r.entry.class} />}
                   {r.entry.car && <span>{r.entry.car}</span>}
-                  {r.best && <span className="font-semibold">{lapLabel(r.best)}</span>}
-                  <span>{r.lapsRun} {r.lapsRun === 1 ? 'lap' : 'laps'}</span>
+                  {r.best && !bestLapsOnly && <span className="font-semibold">{lapLabel(r.best)}</span>}
+                  {!bestLapsOnly && <span>{r.lapsRun} {r.lapsRun === 1 ? 'lap' : 'laps'}</span>}
                 </span>
               </span>
               <span className="flex flex-col items-end md:hidden">
@@ -110,16 +113,20 @@ export default function ResultsTable({
               <span className="hidden text-right md:block">
                 <span className={`rounded px-1.5 py-0.5 text-base font-bold ${bestCls}`}>{best}</span>
               </span>
-              <span className="hidden text-sm text-muted md:block">{r.best ? lapLabel(r.best) : ''}</span>
+              <span className="hidden text-sm text-muted md:block">{r.best && !bestLapsOnly ? lapLabel(r.best) : ''}</span>
               <span className="hidden text-right text-sm font-bold text-red-bright md:block">{r.best ? formatPenalty(r.best.penaltySec) : ''}</span>
               <span className="hidden text-right text-sm text-chrome md:block">{gapTie ? '+0.000' : r.position === 1 ? '' : gap}</span>
               <span className="hidden text-right text-sm text-chrome md:block">{interval}</span>
               <span className="hidden items-center justify-end gap-1 text-sm text-muted md:flex">
-                {r.lapsRun}
-                <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                {!bestLapsOnly && (
+                  <>
+                    {r.lapsRun}
+                    <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                  </>
+                )}
               </span>
             </button>
-            {isOpen && (
+            {isOpen && !bestLapsOnly && (
               <div className="border-t border-line/60 bg-bg/60 px-3 py-3">
                 {r.best && r.best.penaltySec > 0 && (
                   <p className="tnum mb-2 text-xs text-muted">

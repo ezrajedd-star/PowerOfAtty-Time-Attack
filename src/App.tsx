@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Download, KeyRound, LogOut, Monitor, QrCode, Settings, ShieldCheck, Timer, Trophy } from 'lucide-react';
+import { CalendarDays, Download, KeyRound, LogOut, Medal, Monitor, QrCode, Settings, ShieldCheck, Timer, Trophy } from 'lucide-react';
 import { fetchEvents } from './data';
 import { useAuth } from './hooks/useAuth';
 import { useConfig, useLiveEvent } from './hooks/useLiveEvent';
@@ -10,10 +10,11 @@ import Board from './components/Board';
 import { EventInfo, formatEventDate, LogoBar, OnTrackBanner, StatusBadge } from './components/EventHeader';
 import LoginDialog from './components/LoginDialog';
 import ShareModal from './components/ShareModal';
+import Records from './components/Records';
 import Terminal from './components/Terminal';
 import { btn, downloadFile, errorMessage, Modal } from './components/ui';
 
-type View = 'board' | 'terminal' | 'admin';
+type View = 'board' | 'records' | 'terminal' | 'admin';
 
 function eventParam(): string | null {
   return new URLSearchParams(window.location.search).get('event');
@@ -38,7 +39,7 @@ export default function App() {
   const compact = view === 'terminal' && isStaff && !!event;
 
   useEffect(() => {
-    if (!isStaff && view !== 'board') setView('board');
+    if (!isStaff && view === 'terminal') setView('board');
     if (auth.role !== 'admin' && view === 'admin') setView('board');
   }, [isStaff, auth.role, view]);
 
@@ -80,6 +81,7 @@ export default function App() {
             <>
               <nav className="hidden gap-1 rounded-xl border border-line bg-panel p-1 md:flex">
                 {navBtn('board', 'Results', Trophy)}
+                {navBtn('records', 'Records', Medal)}
                 {navBtn('terminal', 'Input Terminal', Timer)}
                 {auth.role === 'admin' && navBtn('admin', 'Admin', Settings)}
               </nav>
@@ -123,7 +125,7 @@ export default function App() {
           </div>
         )}
 
-        {event && !compact && (
+        {event && !compact && view !== 'records' && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-panel/80 p-3">
             <EventInfo event={event} />
             <div className="flex items-center gap-2">
@@ -134,7 +136,7 @@ export default function App() {
             </div>
           </div>
         )}
-        {viewingPast && (
+        {viewingPast && view !== 'records' && (
           <p className="flex items-center justify-between rounded-lg bg-panel-2 px-3 py-2 text-xs font-bold uppercase text-chrome">
             Viewing a past event
             <button className="text-red-bright underline" onClick={() => pickEvent(null)}>Back to current</button>
@@ -142,13 +144,12 @@ export default function App() {
         )}
         {event && view !== 'terminal' && <OnTrackBanner event={event} entries={entries} />}
 
-        {isStaff && (
-          <nav className={`flex gap-1 rounded-xl border border-line bg-panel p-1 ${compact ? 'md:hidden' : ''}`}>
-            {navBtn('board', 'Results', Trophy)}
-            {navBtn('terminal', 'Input Terminal', Timer)}
-            {auth.role === 'admin' && navBtn('admin', 'Admin', Settings)}
-          </nav>
-        )}
+        <nav className={`flex gap-1 rounded-xl border border-line bg-panel p-1 ${compact ? 'md:hidden' : ''}`}>
+          {navBtn('board', 'Results', Trophy)}
+          {navBtn('records', 'Records', Medal)}
+          {isStaff && navBtn('terminal', 'Terminal', Timer)}
+          {auth.role === 'admin' && navBtn('admin', 'Admin', Settings)}
+        </nav>
       </header>
 
       <main className={compact ? 'mt-1.5 md:mt-2 md:min-h-0 md:flex-1' : 'mt-4'}>
@@ -160,6 +161,8 @@ export default function App() {
 
         {view === 'admin' && auth.role === 'admin' ? (
           <AdminPanel config={config} />
+        ) : view === 'records' ? (
+          <Records isAdmin={auth.role === 'admin'} />
         ) : !config || (loading && eventId) ? (
           <p className="p-10 text-center text-muted">Loading…</p>
         ) : !event ? (
