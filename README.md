@@ -43,7 +43,8 @@ Competitors and spectators open the site on their phones and watch results updat
 - **Big screen** (`/display`, or `/display?event=<id>` for a past event) is a full-screen TV/projector mode.
   - It alternates two views every 15 seconds (`SCREEN_DURATION_MS` in `src/components/Display.tsx`), with no paging:
     - **Overall:** the whole field on one screen. Rows shrink to fit; a big field splits into two halves side by side.
-    - **By class:** every class with entries in its own column across the screen, rows lined up across classes.
+    - **By class:** every class with entries in its own panel. The panels go in one row or wrap onto two or three (6 classes are usually 3 × 2), whichever gives the biggest readable text; each row of panels is as tall as its busiest class needs.
+  - **Esc** exits the big screen.
   - A QR code sits in the corner, and the screen is kept awake (Wake Lock API).
 
 ### Operators

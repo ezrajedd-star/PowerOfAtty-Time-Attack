@@ -87,6 +87,15 @@ export default function Display({ event, entries }: { event: RaceEvent; entries:
     };
   }, []);
 
+  // Esc leaves the big screen (back to the results page).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') window.location.href = '/';
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const vh = typeof window === 'undefined' ? 10 : window.innerHeight / 100;
 
   return (
@@ -204,7 +213,32 @@ function OverallView({ results, flash, area, vh }: { results: EntryResult[]; fla
   );
 }
 
-/** View 2: every class at once, side by side across the screen. Rows line up across classes. */
+/** Rows can be a bit taller in By Class, where a class rarely has many entries. */
+const CLASS_MAX_ROW_VH = 8;
+
+/**
+ * Pick how many class panels go across: all in one row, or wrapped onto two or
+ * three rows. Whichever gives the biggest readable text wins (row height and
+ * column width both limit it).
+ */
+export function classGrid(counts: number[], w: number, h: number, vh: number, gap: number) {
+  const n = Math.max(1, counts.length);
+  let best = { cols: n, rows: 1, row: 0, size: 0, rowWeights: [1] };
+  for (let rows = 1; rows <= Math.min(3, n); rows++) {
+    const cols = Math.ceil(n / rows);
+    if (rows > 1 && Math.ceil(n / (rows - 1)) === cols) continue; // same layout as fewer rows
+    const cellW = (w - gap * (cols - 1)) / cols;
+    // Each row of panels gets height in proportion to its busiest class (plus
+    // the heading), so one big class doesn't leave the other rows half empty.
+    const rowWeights = Array.from({ length: rows }, (_, r) => Math.max(1, ...counts.slice(r * cols, (r + 1) * cols)) + 1.4);
+    const row = Math.min(CLASS_MAX_ROW_VH * vh, (h - gap * (rows - 1)) / rowWeights.reduce((a, b) => a + b, 0));
+    const size = Math.min(row, cellW / 9.5);
+    if (size > best.size) best = { cols, rows, row, size, rowWeights };
+  }
+  return best;
+}
+
+/** View 2: every class at once in a grid of panels, sized so the text is as big as fits. */
 function ClassView({
   classes, flash, area, vh,
 }: {
@@ -213,39 +247,41 @@ function ClassView({
   area: { w: number; h: number };
   vh: number;
 }) {
-  const most = Math.max(1, ...classes.map(c => c.results.length));
-  // Heading takes about one and a half rows.
-  const row = Math.min(MAX_ROW_VH * vh, area.h / (most + 1.6));
-  const colW = classes.length ? area.w / classes.length : area.w;
-  // Text also has to fit the column's width.
-  const size = Math.min(row, colW / 7);
-  const showCar = row >= 4.6 * vh;
+  const gap = vh * 1.2;
+  const { cols, row, size, rowWeights } = classGrid(classes.map(c => c.results.length), area.w, area.h, vh, gap);
+  const showCar = row >= 4.2 * vh && size >= 3.6 * vh;
   return (
-    <div className="grid h-full gap-[1vw]" style={{ gridTemplateColumns: `repeat(${Math.max(1, classes.length)}, minmax(0, 1fr))` }}>
+    <div
+      className="grid h-full"
+      style={{ gap, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: rowWeights.map(wt => `minmax(0, ${wt}fr)`).join(' ') }}
+    >
       {classes.map(c => {
         const fastest = fastestIds(c.results);
         return (
-          <section key={c.cls} className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-white/[0.02]">
-            <h2 className="flex items-center justify-center gap-2 border-b border-line bg-white/[0.04] font-bold uppercase tracking-widest text-white" style={{ height: row * 1.4, fontSize: Math.min(size * 0.55, 3 * vh) }}>
+          <section key={c.cls} className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-white/[0.02]">
+            <h2
+              className="flex shrink-0 items-center justify-center gap-[0.5em] border-b border-line bg-white/[0.04] font-bold uppercase tracking-widest text-white"
+              style={{ height: row * 1.2, fontSize: Math.min(size * 0.55, 3.2 * vh) }}
+            >
               {c.cls} <span className="text-muted" style={{ fontSize: '0.7em' }}>{c.results.length}</span>
             </h2>
             {c.results.map((r, i) => (
               <div
                 key={r.entry.id}
-                className={`tnum grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[0.6vw] px-[0.6vw] ${i % 2 ? 'bg-white/[0.03]' : ''} ${flash.has(r.entry.id) ? 'flash-improve' : ''}`}
+                className={`tnum grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[0.8vw] px-[0.8vw] ${i % 2 ? 'bg-white/[0.03]' : ''} ${flash.has(r.entry.id) ? 'flash-improve' : ''}`}
                 style={{ height: row }}
               >
-                <span className={`text-center font-bold ${r.position === 1 ? 'text-red-bright' : 'text-white'}`} style={{ fontSize: size * 0.55, minWidth: '1.4em' }}>
+                <span className={`text-center font-bold ${r.position === 1 ? 'text-red-bright' : 'text-white'}`} style={{ fontSize: size * 0.6, minWidth: '1.3em' }}>
                   {r.position ?? '–'}
                 </span>
                 <span className="min-w-0 leading-tight">
-                  <span className="block truncate font-bold text-white" style={{ fontSize: size * 0.45 }}>
+                  <span className="block truncate font-bold text-white" style={{ fontSize: size * 0.5 }}>
                     <span className="mr-[0.4em] text-muted">#{r.entry.carNumber}</span>
                     {r.entry.driverName}
                   </span>
-                  {showCar && r.entry.car && <span className="block truncate text-muted" style={{ fontSize: size * 0.3 }}>{r.entry.car}</span>}
+                  {showCar && r.entry.car && <span className="block truncate text-muted" style={{ fontSize: size * 0.32 }}>{r.entry.car}</span>}
                 </span>
-                <BestLap r={r} fastest={fastest.has(r.entry.id)} size={size * 0.48} />
+                <BestLap r={r} fastest={fastest.has(r.entry.id)} size={size * 0.52} />
               </div>
             ))}
           </section>
