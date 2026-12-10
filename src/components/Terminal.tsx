@@ -225,7 +225,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
       </div>
 
       {/* Input form */}
-      <div className="order-1 min-h-0 space-y-1.5 md:order-none md:overflow-y-auto">
+      <div className="order-1 min-h-0 space-y-1.5 md:order-none md:overflow-y-auto xl:flex xl:flex-col xl:gap-1.5 xl:space-y-0">
         {!canEdit && (
           <div className="flex items-center gap-2 rounded-xl border border-chrome/40 bg-panel p-2.5 font-bold uppercase tracking-wider text-white">
             <Lock size={18} /> Event finalized: read only
@@ -243,7 +243,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
                 <button
                   key={s}
                   onClick={() => setSessionPick(s === event.sessionCount ? null : s)}
-                  className={`tnum h-8 min-w-10 rounded-lg px-2.5 text-sm font-bold ${s === session ? 'bg-white text-black' : 'bg-panel-2 text-chrome'}`}
+                  className={`tnum h-8 min-w-10 rounded-lg px-2.5 text-sm font-bold xl:[@media(min-height:680px)]:h-9 xl:[@media(min-height:680px)]:min-w-11 ${s === session ? 'bg-white text-black' : 'bg-panel-2 text-chrome'}`}
                 >
                   S{s}
                 </button>
@@ -286,7 +286,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
                 onBlur={() => setTimeout(() => setSuggestFor(s => (s === 'carNumber' ? null : s)), 150)}
                 inputMode="numeric"
                 autoComplete="off"
-                className={`${inputClass} tnum h-10 text-center text-xl font-bold`}
+                className={`${inputClass} tnum h-10 text-center text-xl font-bold xl:[@media(min-height:680px)]:h-11 xl:[@media(min-height:820px)]:h-12`}
                 disabled={!canEdit}
               />
             </label>
@@ -300,13 +300,13 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
                 autoComplete="off"
                 autoCapitalize="words"
                 placeholder="Type to find an entry"
-                className={`${inputClass} h-10`}
+                className={`${inputClass} h-10 xl:[@media(min-height:680px)]:h-11 xl:[@media(min-height:820px)]:h-12`}
                 disabled={!canEdit}
               />
             </label>
             <label>
               <span className={label}>Car</span>
-              <input value={car} onChange={e => setCar(e.target.value.slice(0, 60))} placeholder="e.g. Civic EK" className={`${inputClass} h-10`} disabled={!canEdit} />
+              <input value={car} onChange={e => setCar(e.target.value.slice(0, 60))} placeholder="e.g. Civic EK" className={`${inputClass} h-10 xl:[@media(min-height:680px)]:h-11 xl:[@media(min-height:820px)]:h-12`} disabled={!canEdit} />
             </label>
             {suggestions.length > 0 && (
               <ul className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-panel-2 shadow-2xl">
@@ -335,7 +335,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
                 key={c}
                 onClick={() => setCls(c)}
                 disabled={!canEdit}
-                className={`h-8 rounded-lg border px-1 text-xs font-bold uppercase leading-tight ${cls === c ? 'border-white bg-white text-black' : 'border-line bg-bg text-chrome'}`}
+                className={`h-8 rounded-lg border px-1 text-xs font-bold uppercase leading-tight xl:[@media(min-height:680px)]:h-9 xl:[@media(min-height:820px)]:h-10 ${cls === c ? 'border-white bg-white text-black' : 'border-line bg-bg text-chrome'}`}
               >
                 {c}
               </button>
@@ -385,15 +385,16 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
           )}
         </section>
 
-        {/* Lap entry */}
-        <section className={`${card} space-y-1.5`}>
+        {/* Lap entry: on laptops it fills the rest of the column, the time
+            block centred in any spare height and the Save row at the bottom. */}
+        <section className={`${card} space-y-1.5 xl:flex xl:flex-1 xl:flex-col xl:space-y-0 xl:gap-2`}>
           <div className="flex flex-wrap items-center gap-1.5 [&>button.ml-auto]:h-8">
             <span className={`${label} mb-0 mr-1`}>Lap · S{session || '–'}</span>
             {Array.from({ length: nextLap }, (_, i) => i + 1).map(n => (
               <button
                 key={n}
                 onClick={() => setLapPick(n === nextLap ? null : n)}
-                className={`tnum h-8 min-w-10 rounded-lg px-2 text-sm font-bold ${n === lapNumber ? 'bg-white text-black' : 'bg-panel-2 text-chrome'}`}
+                className={`tnum h-8 min-w-10 rounded-lg px-2 text-sm font-bold xl:[@media(min-height:680px)]:h-9 xl:[@media(min-height:680px)]:min-w-11 ${n === lapNumber ? 'bg-white text-black' : 'bg-panel-2 text-chrome'}`}
               >
                 L{n}
               </button>
@@ -419,6 +420,8 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
             </p>
           )}
 
+          {/* Time block + Save row: a size container, so everything inside scales with its height. */}
+          <div className="space-y-1.5 xl:flex xl:min-h-[11.5rem] xl:flex-1 xl:flex-col xl:justify-evenly xl:gap-2 xl:space-y-0 xl:[container-type:size]">
           <TimeFields
             ref={secondsRef}
             compact
@@ -432,17 +435,17 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
             showError={showTimeError}
           />
           <PenaltyStepper compact value={penalty} onChange={setPenalty} disabled={!canEdit} />
-
           <div className="grid grid-cols-[2fr_1fr_1fr] gap-2">
-            <button className={`${btn('primary', 'lg')} h-11 text-base`} onClick={() => save('time')} disabled={disabledSave}>
+            <button className={`${btn('primary', 'lg')} h-11 text-base xl:h-[clamp(2.75rem,19cqh,5rem)] xl:text-[clamp(1rem,5.5cqh,1.5rem)]`} onClick={() => save('time')} disabled={disabledSave}>
               <Check size={20} /> Save lap {lapNumber}
             </button>
-            <button className={`${btn('subtle', 'lg')} h-11`} onClick={() => save('DNF')} disabled={disabledSave}>
+            <button className={`${btn('subtle', 'lg')} h-11 xl:h-[clamp(2.75rem,19cqh,5rem)] xl:text-[clamp(1rem,5cqh,1.375rem)]`} onClick={() => save('DNF')} disabled={disabledSave}>
               DNF
             </button>
-            <button className={`${btn('subtle', 'lg')} h-11`} onClick={() => save('DNS')} disabled={disabledSave}>
+            <button className={`${btn('subtle', 'lg')} h-11 xl:h-[clamp(2.75rem,19cqh,5rem)] xl:text-[clamp(1rem,5cqh,1.375rem)]`} onClick={() => save('DNS')} disabled={disabledSave}>
               DNS
             </button>
+          </div>
           </div>
         </section>
 
@@ -656,8 +659,8 @@ function EditDetailsDialog({
 
 /**
  * All entries, grouped by class. Uses as few columns as it needs to show every
- * entry in the space it has: one roomy column (with the car) for a few
- * entries, up to as many 9rem columns as fit for a full field.
+ * entry in the space it has: one centred column for a few entries, up to as
+ * many 9rem columns as fit for a full field. Class headings are centred.
  */
 function EntryList({
   listed, total, filter, onFilter, selectedId, onPick, onShow,
@@ -711,17 +714,18 @@ function EntryList({
       {/* Grouped by class under a small heading. Compact rows flow into as many
           columns as fit, so ~30 entries show without scrolling. */}
       <div ref={boxRef} className="min-h-0 flex-1 overflow-y-auto">
-      <ul ref={listRef} className="gap-x-4" style={{ columnCount: listCols }}>
+      <ul ref={listRef} className={`gap-x-5 ${listCols === 1 ? 'mx-auto max-w-sm' : ''}`} style={{ columnCount: listCols }}>
         {listed.map((e, i) => {
           const pending = sessionsNeedingExclusion(e.laps);
           const first = i === 0 || listed[i - 1].class !== e.class;
-          const roomy = listCols === 1;
           const count = first ? listed.filter(x => x.class === e.class).length : 0;
           return (
             <li key={e.id} className={`break-inside-avoid ${e.isHidden ? 'opacity-50' : ''}`}>
               {first && (
-                <p className={`flex items-baseline gap-1.5 px-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-chrome ${i === 0 ? '' : 'pt-1'}`}>
-                  {e.class} <span className="text-muted">{count}</span>
+                <p className={`flex items-center gap-2 px-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-chrome ${i === 0 ? '' : 'pt-1'}`}>
+                  <span className="h-px flex-1 bg-line" />
+                  <span className="whitespace-nowrap">{e.class} <span className="text-muted">· {count}</span></span>
+                  <span className="h-px flex-1 bg-line" />
                 </p>
               )}
               <div className={`flex items-center gap-1 ${first ? '' : 'border-t border-line/50'}`}>
@@ -732,7 +736,6 @@ function EntryList({
                 >
                   <span className="tnum w-8 shrink-0 text-sm font-bold text-white">#{e.carNumber}</span>
                   <span className="min-w-0 flex-1 truncate text-sm">{e.driverName}</span>
-                  {roomy && e.car && <span className="min-w-0 max-w-[45%] shrink truncate text-xs text-muted">{e.car}</span>}
                   {pending.length > 0 && <AlertTriangle size={13} className="shrink-0 text-amber-300" aria-label="Choose a lap to exclude" />}
                 </button>
                 {e.isHidden && onShow && (
