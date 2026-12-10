@@ -50,7 +50,16 @@ function HistoricalData({ onChanged }: { onChanged: () => void }) {
   const [dialog, setDialog] = useState<'records' | 'rota' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const check = useCallback(
-    () => Promise.all([kartzoneRecordsLoaded(), rota2025Loaded()]).then(([records, rota]) => setState({ records, rota })).catch(e => setError(errorMessage(e))),
+    () =>
+      Promise.all([kartzoneRecordsLoaded(), rota2025Loaded()])
+        .then(([records, rota]) => { setState({ records, rota }); setError(null); })
+        .catch(e =>
+          setError(
+            /permission|insufficient/i.test(String(e?.message ?? e))
+              ? "Firebase's security rules are out of date. Publish the latest firestore.rules (Firebase console → Firestore Database → Rules), then reload this page."
+              : errorMessage(e),
+          ),
+        ),
     [],
   );
   useEffect(() => { check(); }, [check]);
