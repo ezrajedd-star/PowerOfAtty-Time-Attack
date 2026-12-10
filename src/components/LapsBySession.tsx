@@ -24,16 +24,16 @@ export default function LapsBySession({
   if (list.length === 0) return <p className="text-sm text-muted">No laps yet.</p>;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1">
       {list.map(s => {
         const sl = laps.filter(l => l.session === s);
         const warn = needsExclusion.includes(s);
         return (
-          <div key={s} className={`rounded-lg border ${warn ? 'border-amber-400/70 bg-amber-400/5' : s === selectedSession ? 'border-line bg-panel-2/60' : 'border-transparent'} p-1.5`}>
+          <div key={s} className={`rounded-lg border ${warn ? 'border-amber-400/70 bg-amber-400/5' : s === selectedSession ? 'border-line bg-panel-2/60' : 'border-transparent'} px-1.5 py-1`}>
             <div className="flex items-start gap-2">
-              <span className="w-8 shrink-0 pt-2 text-xs font-bold uppercase text-muted">S{s}</span>
+              <span className="w-8 shrink-0 pt-1.5 text-xs font-bold uppercase text-muted">S{s}</span>
               <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                {sl.length === 0 && <span className="pt-2 text-xs text-subtle">—</span>}
+                {sl.length === 0 && <span className="pt-1.5 text-xs text-subtle">—</span>}
                 {sl.map(l => (
                   <LapChip key={l.id} lap={l} best={l.id === bestId} onClick={onLapClick ? () => onLapClick(l) : undefined} />
                 ))}

@@ -21,8 +21,21 @@ export const TimeFields = forwardRef<
   }
 >(function TimeFields({ minutes, seconds, penalty, onMinutes, onSeconds, onEnter, disabled, showError, compact }, ref) {
   const parsed = parseLapTime(minutes, seconds);
-  const box = `tnum ${compact ? 'h-11 text-[1.6rem] md:h-12' : 'h-16 text-3xl'} rounded-lg border bg-bg text-center font-bold text-white placeholder:text-subtle focus:outline-none disabled:opacity-40`;
+  const box = `tnum ${compact ? 'h-11 text-[1.6rem]' : 'h-16 text-3xl'} rounded-lg border bg-bg text-center font-bold text-white placeholder:text-subtle focus:outline-none disabled:opacity-40`;
   const err = showError && seconds.trim() !== '' && !parsed.ok;
+  const preview =
+    seconds.trim() === '' ? null : parsed.ok ? (
+      <span className="text-white">
+        {formatTime(parsed.ms)}
+        {penalty > 0 && (
+          <>
+            <span className="text-red-bright"> + {penalty}s</span> = <span className="text-good">{formatTime(correctedTime(parsed.ms, penalty))}</span>
+          </>
+        )}
+      </span>
+    ) : (
+      <span className="text-red-bright">{parsed.error}</span>
+    );
   return (
     <div className={compact ? 'space-y-1' : 'space-y-2'}>
       <div className="flex items-end gap-2">
@@ -40,7 +53,15 @@ export const TimeFields = forwardRef<
         </label>
         <span className={`${compact ? 'pb-2 text-2xl' : 'pb-4 text-3xl'} font-bold text-muted`}>:</span>
         <label className="min-w-0 flex-1">
-          <span className={`mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted ${compact ? 'max-md:hidden' : ''}`}>Seconds (SS.sss)</span>
+          {compact ? (
+            // Terminal: the preview sits on the label line, so it costs no extra height.
+            <span className="mb-1 flex min-h-4 items-baseline justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-muted">
+              <span className="max-md:hidden">Seconds (SS.sss)</span>
+              <span className="tnum ml-auto truncate text-sm normal-case tracking-normal">{preview}</span>
+            </span>
+          ) : (
+            <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted">Seconds (SS.sss)</span>
+          )}
           <input
             ref={ref}
             value={seconds}
@@ -63,22 +84,11 @@ export const TimeFields = forwardRef<
           />
         </label>
       </div>
-      <div className={`tnum text-center font-bold ${compact ? 'min-h-5 text-base' : 'min-h-6 text-lg'}`}>
-        {seconds.trim() === '' ? (
-          <span className={`${compact ? 'text-xs' : 'text-sm'} font-semibold text-subtle`}>Type the seconds, e.g. 45.123 (or 1:02.345)</span>
-        ) : parsed.ok ? (
-          <span className="text-white">
-            {formatTime(parsed.ms)}
-            {penalty > 0 && (
-              <>
-                <span className="text-red-bright"> + {penalty}s</span> = <span className="text-good">{formatTime(correctedTime(parsed.ms, penalty))}</span>
-              </>
-            )}
-          </span>
-        ) : (
-          <span className="text-sm text-red-bright">{parsed.error}</span>
-        )}
-      </div>
+      {!compact && (
+        <div className="tnum min-h-6 text-center text-lg font-bold">
+          {preview ?? <span className="text-sm font-semibold text-subtle">Type the seconds, e.g. 45.123 (or 1:02.345)</span>}
+        </div>
+      )}
     </div>
   );
 });
@@ -86,7 +96,7 @@ export const TimeFields = forwardRef<
 export function PenaltyStepper({
   value, onChange, disabled, compact,
 }: { value: number; onChange: (v: number) => void; disabled?: boolean; compact?: boolean }) {
-  const step = `flex ${compact ? 'h-10 w-14 md:h-11' : 'h-14 w-16'} items-center justify-center rounded-lg bg-panel-2 text-white active:bg-line disabled:opacity-30`;
+  const step = `flex ${compact ? 'h-10 w-14' : 'h-14 w-16'} items-center justify-center rounded-lg bg-panel-2 text-white active:bg-line disabled:opacity-30`;
   return (
     <div className="flex items-center gap-2">
       <span className={`${compact ? 'w-16' : 'w-20'} text-[10px] font-bold uppercase leading-tight tracking-wider text-muted`}>Penalty (seconds)</span>

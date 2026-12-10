@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Eye, EyeOff, Lock, Pencil, Play, Radio, Search, Trash2, X } from 'lucide-react';
 import { CLASSES, type CarClass } from '../lib/classes';
 import { findEntry, norm, suggestEntries } from '../lib/entries';
@@ -199,49 +199,15 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
   );
 
   const entryList = (
-    <section className={`${card} flex min-h-0 flex-col xl:flex-1`}>
-      <div className="mb-1.5 flex items-center gap-2">
-        <span className={`${label} mb-0`}>All entries ({entries.length})</span>
-        <div className="relative ml-auto w-36">
-          <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted" />
-          <input value={listFilter} onChange={e => setListFilter(e.target.value)} placeholder="Filter" className="h-8 w-full rounded-lg border border-line bg-bg pl-7 pr-2 text-sm text-white focus:border-chrome focus:outline-none" />
-        </div>
-      </div>
-      {/* Grouped by class under a small heading. Compact rows flow into as many
-          columns as fit, so ~30 entries show without scrolling. */}
-      <ul className="min-h-0 flex-1 gap-x-3 overflow-y-auto sm:columns-[9rem]">
-        {listed.map((e, i) => {
-          const pending = sessionsNeedingExclusion(e.laps);
-          const first = i === 0 || listed[i - 1].class !== e.class;
-          const count = first ? listed.filter(x => x.class === e.class).length : 0;
-          return (
-            <li key={e.id} className={`break-inside-avoid ${e.isHidden ? 'opacity-50' : ''}`}>
-              {first && (
-                <p className={`flex items-baseline gap-1.5 px-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-chrome ${i === 0 ? '' : 'pt-1.5'}`}>
-                  {e.class} <span className="text-muted">{count}</span>
-                </p>
-              )}
-              <div className={`flex items-center gap-1 ${first ? '' : 'border-t border-line/50'}`}>
-                <button
-                  onClick={() => pickEntry(e)}
-                  title={`#${e.carNumber} ${e.driverName} · ${e.class}`}
-                  className={`flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left hover:bg-panel-2 ${entry?.id === e.id ? 'bg-panel-2 ring-1 ring-chrome/40' : ''}`}
-                >
-                  <span className="tnum w-8 shrink-0 text-sm font-bold text-white">#{e.carNumber}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm">{e.driverName}</span>
-                  {pending.length > 0 && <AlertTriangle size={13} className="shrink-0 text-amber-300" aria-label="Choose a lap to exclude" />}
-                </button>
-                {e.isHidden && canEdit && (
-                  <button className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line text-chrome hover:text-white" onClick={() => setEntryHidden(event.id, e.id, false).catch(fail)} aria-label={`Show ${e.driverName}`}>
-                    <Eye size={13} />
-                  </button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <EntryList
+      listed={listed}
+      total={entries.length}
+      filter={listFilter}
+      onFilter={setListFilter}
+      selectedId={entry?.id ?? null}
+      onPick={pickEntry}
+      onShow={canEdit ? e => setEntryHidden(event.id, e.id, false).catch(fail) : undefined}
+    />
   );
 
   return (
@@ -259,7 +225,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
       </div>
 
       {/* Input form */}
-      <div className="order-1 min-h-0 space-y-1.5 md:order-none md:space-y-2 md:overflow-y-auto">
+      <div className="order-1 min-h-0 space-y-1.5 md:order-none md:overflow-y-auto">
         {!canEdit && (
           <div className="flex items-center gap-2 rounded-xl border border-chrome/40 bg-panel p-2.5 font-bold uppercase tracking-wider text-white">
             <Lock size={18} /> Event finalized: read only
@@ -268,7 +234,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
 
         {/* Session + On Track */}
         <section className={card}>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 [&>button.ml-auto]:h-8">
             <span className={`${label} mb-0 mr-1`}>Session</span>
             {event.sessionCount === 0 ? (
               <span className="text-sm text-muted">No session started yet.</span>
@@ -277,11 +243,25 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
                 <button
                   key={s}
                   onClick={() => setSessionPick(s === event.sessionCount ? null : s)}
-                  className={`tnum h-8 min-w-10 rounded-lg px-2.5 text-sm font-bold md:h-9 ${s === session ? 'bg-white text-black' : 'bg-panel-2 text-chrome'}`}
+                  className={`tnum h-8 min-w-10 rounded-lg px-2.5 text-sm font-bold ${s === session ? 'bg-white text-black' : 'bg-panel-2 text-chrome'}`}
                 >
                   S{s}
                 </button>
               ))
+            )}
+            {event.onTrack && onTrackEntry && (
+              // On Track sits on the session line so it never pushes Save off a laptop screen.
+              <span className="ml-1 flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-red bg-red/15 pl-2 pr-0.5" role="status">
+                <Radio size={14} className="pulse-dot shrink-0 text-red-bright" />
+                <span className="min-w-0 flex-1 truncate text-xs font-bold uppercase text-white">
+                  On track · #{onTrackEntry.carNumber} {onTrackEntry.driverName} · S{event.onTrack.session}
+                </span>
+                {canEdit && (
+                  <button className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-chrome hover:text-white" onClick={() => setOnTrack(event.id, null).catch(fail)} aria-label="Clear On Track">
+                    <X size={14} />
+                  </button>
+                )}
+              </span>
             )}
             {canEdit && (
               <button className={`${btn(event.sessionCount === 0 ? 'primary' : 'ghost', 'sm')} ml-auto`} onClick={() => setConfirmSession(true)}>
@@ -292,23 +272,10 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
           {session !== event.sessionCount && session > 0 && (
             <p className="mt-1 text-[11px] font-bold uppercase text-amber-300">Correcting an earlier session (S{session})</p>
           )}
-          {event.onTrack && onTrackEntry && (
-            <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-red bg-red/15 py-0.5 pl-2.5 pr-0.5 md:mt-2 md:py-1 md:pr-1">
-              <Radio size={16} className="pulse-dot shrink-0 text-red-bright" />
-              <span className="min-w-0 flex-1 truncate text-sm font-bold text-white">
-                On track: #{onTrackEntry.carNumber} {onTrackEntry.driverName} · S{event.onTrack.session}
-              </span>
-              {canEdit && (
-                <button className={`${btn('ghost', 'sm')} max-md:h-7 max-md:px-2`} onClick={() => setOnTrack(event.id, null).catch(fail)} aria-label="Clear On Track">
-                  <X size={14} /> <span className="max-md:hidden">Clear</span>
-                </button>
-              )}
-            </div>
-          )}
         </section>
 
         {/* Entry */}
-        <section className={`${card} space-y-2`}>
+        <section className={`${card} space-y-1.5`}>
           <div className="relative grid grid-cols-[3.75rem_1fr_1fr] gap-2 md:grid-cols-[4.5rem_1fr_1fr]">
             <label>
               <span className={label}>Car #</span>
@@ -319,7 +286,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
                 onBlur={() => setTimeout(() => setSuggestFor(s => (s === 'carNumber' ? null : s)), 150)}
                 inputMode="numeric"
                 autoComplete="off"
-                className={`${inputClass} tnum h-11 text-center text-xl font-bold`}
+                className={`${inputClass} tnum h-10 text-center text-xl font-bold`}
                 disabled={!canEdit}
               />
             </label>
@@ -332,13 +299,14 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
                 onBlur={() => setTimeout(() => setSuggestFor(s => (s === 'driverName' ? null : s)), 150)}
                 autoComplete="off"
                 autoCapitalize="words"
-                className={`${inputClass} h-11`}
+                placeholder="Type to find an entry"
+                className={`${inputClass} h-10`}
                 disabled={!canEdit}
               />
             </label>
             <label>
               <span className={label}>Car</span>
-              <input value={car} onChange={e => setCar(e.target.value.slice(0, 60))} placeholder="e.g. Civic EK" className={`${inputClass} h-11`} disabled={!canEdit} />
+              <input value={car} onChange={e => setCar(e.target.value.slice(0, 60))} placeholder="e.g. Civic EK" className={`${inputClass} h-10`} disabled={!canEdit} />
             </label>
             {suggestions.length > 0 && (
               <ul className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-panel-2 shadow-2xl">
@@ -367,16 +335,15 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
                 key={c}
                 onClick={() => setCls(c)}
                 disabled={!canEdit}
-                className={`h-8 rounded-lg border px-1 text-xs font-bold uppercase leading-tight md:h-9 ${cls === c ? 'border-white bg-white text-black' : 'border-line bg-bg text-chrome'}`}
+                className={`h-8 rounded-lg border px-1 text-xs font-bold uppercase leading-tight ${cls === c ? 'border-white bg-white text-black' : 'border-line bg-bg text-chrome'}`}
               >
                 {c}
               </button>
             ))}
           </div>
-          <div className="flex min-h-8 flex-wrap items-center gap-2 rounded-lg bg-bg px-2.5 py-1 text-sm">
-            {!detailsReady ? (
-              <span className="text-xs text-subtle">Type a car number or driver to pick an entry, or fill in a new one.</span>
-            ) : entry ? (
+          {detailsReady && (
+          <div className="flex min-h-8 flex-wrap items-center gap-2 rounded-lg bg-bg px-2.5 py-0.5 text-sm [&_button]:h-7">
+            {entry ? (
               <>
                 <Check size={15} className="text-good" />
                 <span className="font-semibold text-white">Existing entry</span>
@@ -415,17 +382,18 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
               </>
             )}
           </div>
+          )}
         </section>
 
         {/* Lap entry */}
-        <section className={`${card} space-y-2`}>
-          <div className="flex flex-wrap items-center gap-1.5">
+        <section className={`${card} space-y-1.5`}>
+          <div className="flex flex-wrap items-center gap-1.5 [&>button.ml-auto]:h-8">
             <span className={`${label} mb-0 mr-1`}>Lap · S{session || '–'}</span>
             {Array.from({ length: nextLap }, (_, i) => i + 1).map(n => (
               <button
                 key={n}
                 onClick={() => setLapPick(n === nextLap ? null : n)}
-                className={`tnum h-8 min-w-10 rounded-lg px-2 text-sm font-bold md:h-9 ${n === lapNumber ? 'bg-white text-black' : 'bg-panel-2 text-chrome'}`}
+                className={`tnum h-8 min-w-10 rounded-lg px-2 text-sm font-bold ${n === lapNumber ? 'bg-white text-black' : 'bg-panel-2 text-chrome'}`}
               >
                 L{n}
               </button>
@@ -466,13 +434,13 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
           <PenaltyStepper compact value={penalty} onChange={setPenalty} disabled={!canEdit} />
 
           <div className="grid grid-cols-[2fr_1fr_1fr] gap-2">
-            <button className={`${btn('primary', 'lg')} h-12 text-base`} onClick={() => save('time')} disabled={disabledSave}>
+            <button className={`${btn('primary', 'lg')} h-11 text-base`} onClick={() => save('time')} disabled={disabledSave}>
               <Check size={20} /> Save lap {lapNumber}
             </button>
-            <button className={`${btn('subtle', 'lg')} h-12`} onClick={() => save('DNF')} disabled={disabledSave}>
+            <button className={`${btn('subtle', 'lg')} h-11`} onClick={() => save('DNF')} disabled={disabledSave}>
               DNF
             </button>
-            <button className={`${btn('subtle', 'lg')} h-12`} onClick={() => save('DNS')} disabled={disabledSave}>
+            <button className={`${btn('subtle', 'lg')} h-11`} onClick={() => save('DNS')} disabled={disabledSave}>
               DNS
             </button>
           </div>
@@ -683,5 +651,101 @@ function EditDetailsDialog({
         </button>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * All entries, grouped by class. Uses as few columns as it needs to show every
+ * entry in the space it has: one roomy column (with the car) for a few
+ * entries, up to as many 9rem columns as fit for a full field.
+ */
+function EntryList({
+  listed, total, filter, onFilter, selectedId, onPick, onShow,
+}: {
+  listed: Entry[];
+  total: number;
+  filter: string;
+  onFilter: (v: string) => void;
+  selectedId: string | null;
+  onPick: (e: Entry) => void;
+  onShow?: (e: Entry) => void;
+}) {
+  // The outer box has the height; the list inside grows to fit its columns,
+  // so an overflow shows up as the list being taller than the box.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const groupCount = new Set(listed.map(e => e.class)).size;
+  const maxCols = Math.max(1, Math.floor((box.w + 16) / (144 + 16)));
+  const rowsFit = Math.max(1, Math.floor(box.h / 23));
+  // A class heading is a little shorter than a row; count it as one.
+  const estimate = box.h === 0 ? 1 : Math.max(1, Math.ceil((listed.length + groupCount) / rowsFit));
+  // Column breaks never split a row, so the estimate can fall a little short:
+  // add a column while the list still overflows and another one fits.
+  const [extra, setExtra] = useState(0);
+  const listCols = Math.min(maxCols, estimate + extra);
+  useEffect(() => setExtra(0), [estimate, maxCols]);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (list && box.h > 0 && list.offsetHeight > box.h + 1 && listCols < maxCols) setExtra(x => x + 1);
+  });
+  const label = 'mb-0.5 block text-[10px] font-bold uppercase leading-tight tracking-wider text-muted';
+  const card = 'rounded-xl border border-line bg-panel p-2';
+
+  return (
+    <section className={`${card} flex min-h-0 flex-col xl:flex-1`}>
+      <div className="mb-1.5 flex items-center gap-2">
+        <span className={`${label} mb-0`}>All entries ({total})</span>
+        <div className="relative ml-auto w-36">
+          <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted" />
+          <input value={filter} onChange={e => onFilter(e.target.value)} placeholder="Filter" className="h-8 w-full rounded-lg border border-line bg-bg pl-7 pr-2 text-sm text-white focus:border-chrome focus:outline-none" />
+        </div>
+      </div>
+      {/* Grouped by class under a small heading. Compact rows flow into as many
+          columns as fit, so ~30 entries show without scrolling. */}
+      <div ref={boxRef} className="min-h-0 flex-1 overflow-y-auto">
+      <ul ref={listRef} className="gap-x-4" style={{ columnCount: listCols }}>
+        {listed.map((e, i) => {
+          const pending = sessionsNeedingExclusion(e.laps);
+          const first = i === 0 || listed[i - 1].class !== e.class;
+          const roomy = listCols === 1;
+          const count = first ? listed.filter(x => x.class === e.class).length : 0;
+          return (
+            <li key={e.id} className={`break-inside-avoid ${e.isHidden ? 'opacity-50' : ''}`}>
+              {first && (
+                <p className={`flex items-baseline gap-1.5 px-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-chrome ${i === 0 ? '' : 'pt-1'}`}>
+                  {e.class} <span className="text-muted">{count}</span>
+                </p>
+              )}
+              <div className={`flex items-center gap-1 ${first ? '' : 'border-t border-line/50'}`}>
+                <button
+                  onClick={() => onPick(e)}
+                  title={`#${e.carNumber} ${e.driverName} · ${e.class}`}
+                  className={`flex h-[22px] min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left hover:bg-panel-2 ${selectedId === e.id ? 'bg-panel-2 ring-1 ring-chrome/40' : ''}`}
+                >
+                  <span className="tnum w-8 shrink-0 text-sm font-bold text-white">#{e.carNumber}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm">{e.driverName}</span>
+                  {roomy && e.car && <span className="min-w-0 max-w-[45%] shrink truncate text-xs text-muted">{e.car}</span>}
+                  {pending.length > 0 && <AlertTriangle size={13} className="shrink-0 text-amber-300" aria-label="Choose a lap to exclude" />}
+                </button>
+                {e.isHidden && onShow && (
+                  <button className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded border border-line text-chrome hover:text-white" onClick={() => onShow(e)} aria-label={`Show ${e.driverName}`}>
+                    <Eye size={13} />
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      </div>
+    </section>
   );
 }
