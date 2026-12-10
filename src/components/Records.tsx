@@ -30,7 +30,6 @@ function RecordClass({ cls }: { cls: string }) {
 
 export default function Records({ isAdmin }: { isAdmin: boolean }) {
   const { records, error } = useRecords();
-  const [classFilter, setClassFilter] = useState<string | null>(null);
   const [editing, setEditing] = useState<TrackRecord | 'new' | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [loadingSeed, setLoadingSeed] = useState(false);
@@ -40,7 +39,7 @@ export default function Records({ isAdmin }: { isAdmin: boolean }) {
     [records],
   );
   const ranked = useMemo(() => rankRecords(records ?? []), [records]);
-  const rows = ranked.filter(r => (isAdmin || r.place !== null) && (!classFilter || r.record.class === classFilter));
+  const rows = ranked.filter(r => isAdmin || r.place !== null);
   const cols = isAdmin ? COLS_ADMIN : COLS;
   const shown = rows.filter(r => r.place !== null);
   const hidden = rows.filter(r => r.place === null);
@@ -106,28 +105,12 @@ export default function Records({ isAdmin }: { isAdmin: boolean }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold uppercase tracking-wide text-white sm:text-2xl">Kartzone track records</h2>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Fastest laps ever recorded · all events</p>
-        </div>
+        <h2 className="text-lg font-bold uppercase tracking-wide text-white sm:text-2xl">Kartzone track records</h2>
         {isAdmin && (
           <button className={btn('primary', 'sm')} onClick={() => setEditing('new')}><Plus size={16} /> Add record</button>
         )}
       </div>
 
-      {classes.length > 1 && (
-        <div className="flex flex-wrap gap-1 rounded-xl border border-line bg-panel p-1">
-          {[null, ...classes].map(c => (
-            <button
-              key={c ?? 'all'}
-              onClick={() => setClassFilter(c)}
-              className={`h-9 rounded-lg px-3 text-xs font-bold uppercase tracking-wider ${classFilter === c ? 'bg-red text-white' : 'text-muted hover:text-white'}`}
-            >
-              {c ?? 'All'}
-            </button>
-          ))}
-        </div>
-      )}
 
       {(error || actionError) && <ErrorText>{error ? `Can't load the records: ${error}` : actionError}</ErrorText>}
       {!records && !error && <p className="p-10 text-center text-muted">Loading…</p>}

@@ -156,7 +156,12 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
     const q = norm(listFilter);
     return [...entries]
       .filter(e => !q || norm(`${e.carNumber} ${e.driverName} ${e.car} ${e.class}`).includes(q))
-      .sort((a, b) => a.carNumber.localeCompare(b.carNumber, undefined, { numeric: true }) || a.driverName.localeCompare(b.driverName));
+      .sort(
+        (a, b) =>
+          CLASSES.indexOf(a.class) - CLASSES.indexOf(b.class) ||
+          a.carNumber.localeCompare(b.carNumber, undefined, { numeric: true }) ||
+          a.driverName.localeCompare(b.driverName),
+      );
   }, [entries, listFilter]);
 
   const label = 'mb-0.5 block text-[10px] font-bold uppercase leading-tight tracking-wider text-muted';
@@ -202,22 +207,36 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
           <input value={listFilter} onChange={e => setListFilter(e.target.value)} placeholder="Filter" className="h-8 w-full rounded-lg border border-line bg-bg pl-7 pr-2 text-sm text-white focus:border-chrome focus:outline-none" />
         </div>
       </div>
-      <ul className="min-h-0 flex-1 divide-y divide-line/60 overflow-y-auto">
-        {listed.map(e => {
+      {/* Grouped by class under a small heading. Compact rows flow into as many
+          columns as fit, so ~30 entries show without scrolling. */}
+      <ul className="min-h-0 flex-1 gap-x-3 overflow-y-auto sm:columns-[9rem]">
+        {listed.map((e, i) => {
           const pending = sessionsNeedingExclusion(e.laps);
+          const first = i === 0 || listed[i - 1].class !== e.class;
+          const count = first ? listed.filter(x => x.class === e.class).length : 0;
           return (
-            <li key={e.id} className={`flex items-center gap-2 py-0.5 ${e.isHidden ? 'opacity-50' : ''}`}>
-              <button onClick={() => pickEntry(e)} className={`flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded px-1 text-left hover:bg-panel-2 ${entry?.id === e.id ? 'bg-panel-2' : ''}`}>
-                <span className="tnum w-11 font-bold text-white">#{e.carNumber}</span>
-                <span className="min-w-0 flex-1 break-words text-sm">{e.driverName}</span>
-                {pending.length > 0 && <AlertTriangle size={14} className="text-amber-300" aria-label="Choose a lap to exclude" />}
-                <ClassBadge cls={e.class} />
-              </button>
-              {e.isHidden && canEdit && (
-                <button className={btn('ghost', 'sm')} onClick={() => setEntryHidden(event.id, e.id, false).catch(fail)}>
-                  <Eye size={14} /> Show
-                </button>
+            <li key={e.id} className={`break-inside-avoid ${e.isHidden ? 'opacity-50' : ''}`}>
+              {first && (
+                <p className={`flex items-baseline gap-1.5 px-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-chrome ${i === 0 ? '' : 'pt-1.5'}`}>
+                  {e.class} <span className="text-muted">{count}</span>
+                </p>
               )}
+              <div className={`flex items-center gap-1 ${first ? '' : 'border-t border-line/50'}`}>
+                <button
+                  onClick={() => pickEntry(e)}
+                  title={`#${e.carNumber} ${e.driverName} · ${e.class}`}
+                  className={`flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left hover:bg-panel-2 ${entry?.id === e.id ? 'bg-panel-2 ring-1 ring-chrome/40' : ''}`}
+                >
+                  <span className="tnum w-8 shrink-0 text-sm font-bold text-white">#{e.carNumber}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm">{e.driverName}</span>
+                  {pending.length > 0 && <AlertTriangle size={13} className="shrink-0 text-amber-300" aria-label="Choose a lap to exclude" />}
+                </button>
+                {e.isHidden && canEdit && (
+                  <button className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line text-chrome hover:text-white" onClick={() => setEntryHidden(event.id, e.id, false).catch(fail)} aria-label={`Show ${e.driverName}`}>
+                    <Eye size={13} />
+                  </button>
+                )}
+              </div>
             </li>
           );
         })}
@@ -226,7 +245,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
   );
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 pb-24 md:h-full md:grid-cols-[minmax(270px,330px)_minmax(0,1fr)] md:pb-0 xl:grid-cols-[minmax(300px,380px)_minmax(440px,1fr)_minmax(280px,400px)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 pb-24 md:h-full md:grid-cols-[minmax(270px,330px)_minmax(0,1fr)] md:pb-0 xl:grid-cols-[minmax(230px,280px)_minmax(420px,1fr)_minmax(480px,1fr)]">
       {/* Ledger: left column on tablets and laptops, under the form on phones */}
       <div className="order-2 flex max-h-[70vh] min-h-0 flex-col md:order-none md:max-h-none">
         <Ledger

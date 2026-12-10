@@ -38,7 +38,7 @@ Competitors and spectators open the site on their phones and watch results updat
 - Tap a row to see all its laps by session.
   - Rows whose best lap just improved flash green.
   - The fastest lap is purple.
-- **Records** tab: the Kartzone track records, fastest first, with a class filter. Places are recomputed from the times, and ties share a place.
+- **Records** tab: the Kartzone track records, fastest first. Places are recomputed from the times, and ties share a place.
 - **Events** opens past events, read-only. Imported past results (the 2025 event) show official best laps only: no From/Laps columns, no lap detail. **Share** shows a QR code, Copy link and the phone's native share.
 - **Big screen** (`/display`, or `/display?event=<id>` for a past event) is a full-screen TV/projector mode.
   - It cycles Overall, then each class, every 15 seconds (`SCREEN_DURATION_MS` in `src/components/Display.tsx`), and pages through long tables.
