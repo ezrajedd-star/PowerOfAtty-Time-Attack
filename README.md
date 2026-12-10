@@ -41,7 +41,9 @@ Competitors and spectators open the site on their phones and watch results updat
 - **Records** tab: the Kartzone track records, fastest first. Places are recomputed from the times, and ties share a place.
 - **Events** opens past events, read-only. Imported past results (the 2025 event) show official best laps only: no From/Laps columns, no lap detail. **Share** shows a QR code, Copy link and the phone's native share.
 - **Big screen** (`/display`, or `/display?event=<id>` for a past event) is a full-screen TV/projector mode.
-  - It cycles Overall, then each class, every 15 seconds (`SCREEN_DURATION_MS` in `src/components/Display.tsx`), and pages through long tables.
+  - It alternates two views every 15 seconds (`SCREEN_DURATION_MS` in `src/components/Display.tsx`), with no paging:
+    - **Overall:** the whole field on one screen. Rows shrink to fit; a big field splits into two halves side by side.
+    - **By class:** every class with entries in its own column across the screen, rows lined up across classes.
   - A QR code sits in the corner, and the screen is kept awake (Wake Lock API).
 
 ### Operators
