@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Eye, EyeOff, Lock, Pencil, Play, Radio, Search, Star, Trash2, UserPlus, X } from 'lucide-react';
 import { CLASSES, type CarClass } from '../lib/classes';
 import { findEntry, norm, suggestEntries } from '../lib/entries';
-import { suggestRoster } from '../lib/roster';
+import { suggestRoster, unenteredRoster } from '../lib/roster';
 import { useRoster } from '../hooks/useRoster';
 import {
   excludeLapChanges, lapsInSession, lapViews, LAPS_PER_SESSION, nextLapNumber, sessionsNeedingExclusion, bestLap, type LapView,
@@ -29,6 +29,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
   const [car, setCar] = useState('');
   const [cls, setCls] = useState<CarClass | null>(null);
   const [attyCar, setAttyCar] = useState(false);
+  const [pickedRosterId, setPickedRosterId] = useState<string | null>(null);
   const carNumberRef = useRef<HTMLInputElement>(null);
   const { roster } = useRoster(role === 'admin' || role === 'operator');
   const [suggestFor, setSuggestFor] = useState<'carNumber' | 'driverName' | null>(null);
@@ -89,6 +90,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
     setDriverName(r.driverName);
     setCar(r.car);
     setAttyCar(r.attyCar);
+    setPickedRosterId(r.id);
     setSuggestFor(null);
     if (!carNumber.trim()) setTimeout(() => carNumberRef.current?.focus(), 30);
     else focusSeconds();
@@ -182,6 +184,11 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
           a.driverName.localeCompare(b.driverName),
       );
   }, [entries, listFilter]);
+  const preListed = useMemo(() => {
+    const q = norm(listFilter);
+    return unenteredRoster(roster, entries).filter(r => !q || norm(`${r.driverName} ${r.car}`).includes(q));
+  }, [roster, entries, listFilter]);
+  const selectedRosterId = !entry && pickedRosterId && norm(driverName) === norm(roster.find(r => r.id === pickedRosterId)?.driverName ?? '') ? pickedRosterId : null;
 
   const label = 'mb-0.5 block text-[10px] font-bold uppercase leading-tight tracking-wider text-muted';
   const card = 'rounded-xl border border-line bg-panel p-2';
@@ -221,6 +228,9 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
     <EntryList
       listed={listed}
       total={entries.length}
+      pre={preListed}
+      onPickRoster={pickRoster}
+      selectedRosterId={selectedRosterId}
       filter={listFilter}
       onFilter={setListFilter}
       selectedId={entry?.id ?? null}
@@ -717,10 +727,13 @@ function EditDetailsDialog({
  * many 9rem columns as fit for a full field. Class headings are centred.
  */
 function EntryList({
-  listed, total, filter, onFilter, selectedId, onPick, onShow,
+  listed, total, pre, onPickRoster, selectedRosterId, filter, onFilter, selectedId, onPick, onShow,
 }: {
   listed: Entry[];
   total: number;
+  pre: RosterItem[];
+  onPickRoster: (r: RosterItem) => void;
+  selectedRosterId: string | null;
   filter: string;
   onFilter: (v: string) => void;
   selectedId: string | null;
@@ -739,11 +752,11 @@ function EntryList({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const groupCount = new Set(listed.map(e => e.class)).size;
+  const groupCount = new Set(listed.map(e => e.class)).size + (pre.length > 0 ? 1 : 0);
   const maxCols = Math.max(1, Math.floor((box.w + 16) / (144 + 16)));
   const rowsFit = Math.max(1, Math.floor(box.h / 23));
   // A class heading is a little shorter than a row; count it as one.
-  const estimate = box.h === 0 ? 1 : Math.max(1, Math.ceil((listed.length + groupCount) / rowsFit));
+  const estimate = box.h === 0 ? 1 : Math.max(1, Math.ceil((listed.length + pre.length + groupCount) / rowsFit));
   // Column breaks never split a row, so the estimate can fall a little short:
   // add a column while the list still overflows and another one fits.
   const [extra, setExtra] = useState(0);
@@ -759,7 +772,7 @@ function EntryList({
   return (
     <section className={`${card} flex min-h-0 flex-col xl:flex-1`}>
       <div className="mb-1.5 flex items-center gap-2">
-        <span className={`${label} mb-0`}>All entries ({total})</span>
+        <span className={`${label} mb-0`}>All entries ({total}){pre.length > 0 && <span className="normal-case tracking-normal"> · {pre.length} pre-registered</span>}</span>
         <div className="relative ml-auto w-36">
           <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted" />
           <input value={filter} onChange={e => onFilter(e.target.value)} placeholder="Filter" className="h-8 w-full rounded-lg border border-line bg-bg pl-7 pr-2 text-sm text-white focus:border-chrome focus:outline-none" />
@@ -801,7 +814,31 @@ function EntryList({
             </li>
           );
         })}
+        {/* Pre-registered drivers not entered yet: tap to fill driver and car, then add car # and class. */}
+        {pre.map((r, i) => (
+          <li key={r.id} className="break-inside-avoid">
+            {i === 0 && (
+              <p className={`flex items-center gap-2 px-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-muted ${listed.length === 0 ? '' : 'pt-1'}`}>
+                <span className="h-px flex-1 bg-line" />
+                <span className="whitespace-nowrap">Pre-registered · {pre.length}</span>
+                <span className="h-px flex-1 bg-line" />
+              </p>
+            )}
+            <div className={i === 0 ? '' : 'border-t border-line/50'}>
+              <button
+                onClick={() => onPickRoster(r)}
+                title={`${r.driverName}${r.car ? ` · ${r.car}` : ' · car not set yet'} (not entered yet)`}
+                className={`flex h-[22px] w-full min-w-0 items-center gap-1.5 rounded px-1 text-left hover:bg-panel-2 ${selectedRosterId === r.id ? 'bg-panel-2 ring-1 ring-chrome/40' : ''}`}
+              >
+                <UserPlus size={13} className="w-8 shrink-0 text-subtle" />
+                <span className={`min-w-0 shrink truncate text-sm ${r.attyCar ? 'text-gold' : 'text-chrome'}`}>{r.driverName}</span>
+                {r.car && <span className={`min-w-0 flex-1 truncate text-xs ${r.attyCar ? 'text-gold/70' : 'text-subtle'}`}>{r.car}</span>}
+              </button>
+            </div>
+          </li>
+        ))}
       </ul>
+      {listed.length === 0 && pre.length === 0 && <p className="py-6 text-center text-sm text-muted">{filter ? 'No matches' : 'No entries yet'}</p>}
       </div>
     </section>
   );

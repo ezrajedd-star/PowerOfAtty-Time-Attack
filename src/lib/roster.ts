@@ -54,22 +54,26 @@ export function newRosterLines(lines: ParsedRosterLine[], roster: RosterItem[]):
 }
 
 /**
- * Roster names matching the typed driver name, leaving out anyone already
- * entered in this event with the same car (pick the entry for those instead).
+ * Pre-registered drivers not yet entered in this event: anyone already entered
+ * with the same car (or, with no car on the list, entered at all) is left out.
  */
+export function unenteredRoster(roster: RosterItem[], entries: Entry[]): RosterItem[] {
+  const entered = new Set(entries.map(e => key(e.driverName, e.car)));
+  const enteredDrivers = new Set(entries.map(e => norm(e.driverName)));
+  return roster.filter(r => !entered.has(key(r.driverName, r.car)) && !(r.car === '' && enteredDrivers.has(norm(r.driverName))));
+}
+
+/** Pre-registered drivers not yet entered whose name matches the typed text. */
 export function suggestRoster(roster: RosterItem[], entries: Entry[], text: string, limit = 6): RosterItem[] {
   const q = norm(text);
   if (!q) return [];
-  const entered = new Set(entries.map(e => key(e.driverName, e.car)));
-  const enteredDrivers = new Set(entries.map(e => norm(e.driverName)));
   const score = (r: RosterItem) => {
     const n = norm(r.driverName);
     if (n.startsWith(q)) return 0;
     if (n.split(' ').some(w => w.startsWith(q))) return 1;
     return n.includes(q) ? 2 : -1;
   };
-  return roster
-    .filter(r => !entered.has(key(r.driverName, r.car)) && !(r.car === '' && enteredDrivers.has(norm(r.driverName))))
+  return unenteredRoster(roster, entries)
     .map(r => ({ r, s: score(r) }))
     .filter(x => x.s >= 0)
     .sort((a, b) => a.s - b.s || a.r.driverName.localeCompare(b.r.driverName))
