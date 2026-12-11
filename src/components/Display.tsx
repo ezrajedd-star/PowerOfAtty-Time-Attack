@@ -130,6 +130,9 @@ export default function Display({ event, entries }: { event: RaceEvent; entries:
         <div className="h-[0.5vh] flex-1 overflow-hidden rounded bg-white/10">
           <div key={view} className="h-full origin-left bg-red" style={{ animation: `grow ${SCREEN_DURATION_MS}ms linear forwards` }} />
         </div>
+        {entries.some(e => e.attyCar && !e.isHidden) && (
+          <span className="text-[2vh] font-bold uppercase tracking-wider text-gold">Gold · a car once owned by Atty. Jed Neri</span>
+        )}
         <span className="tnum text-[2vh] font-bold uppercase text-subtle">{view === 'overall' ? '1' : '2'}/2</span>
       </div>
 
@@ -198,8 +201,8 @@ function OverallView({ results, flash, area, vh }: { results: EntryResult[]; fla
             >
               <span className={`font-bold ${r.position === 1 ? 'text-red-bright' : 'text-white'}`} style={f(0.6)}>{r.position ?? '–'}</span>
               <span className="font-bold text-muted" style={f(0.5)}>{r.entry.carNumber}</span>
-              <span className="truncate font-bold text-white" style={f(0.52)}>{r.entry.driverName}</span>
-              <span className="truncate text-chrome" style={f(0.42)}>{r.entry.car}</span>
+              <span className={`truncate font-bold ${r.entry.attyCar ? 'text-gold' : 'text-white'}`} style={f(0.52)}>{r.entry.driverName}</span>
+              <span className={`truncate ${r.entry.attyCar ? 'text-gold' : 'text-chrome'}`} style={f(0.42)}>{r.entry.car}</span>
               <span style={f(0.4)}><ClassBadge cls={r.entry.class} size="lg" /></span>
               <BestLap r={r} fastest={fastest.has(r.entry.id)} size={row * 0.56} />
               {!split && <span className="text-muted" style={f(0.38)}>{r.best ? lapLabel(r.best) : ''}</span>}
@@ -275,11 +278,11 @@ function ClassView({
                   {r.position ?? '–'}
                 </span>
                 <span className="min-w-0 leading-tight">
-                  <span className="block truncate font-bold text-white" style={{ fontSize: size * 0.5 }}>
+                  <span className={`block truncate font-bold ${r.entry.attyCar ? 'text-gold' : 'text-white'}`} style={{ fontSize: size * 0.5 }}>
                     <span className="mr-[0.4em] text-muted">#{r.entry.carNumber}</span>
                     {r.entry.driverName}
                   </span>
-                  {showCar && r.entry.car && <span className="block truncate text-muted" style={{ fontSize: size * 0.32 }}>{r.entry.car}</span>}
+                  {showCar && r.entry.car && <span className={`block truncate ${r.entry.attyCar ? 'text-gold' : 'text-muted'}`} style={{ fontSize: size * 0.32 }}>{r.entry.car}</span>}
                 </span>
                 <BestLap r={r} fastest={fastest.has(r.entry.id)} size={size * 0.52} />
               </div>

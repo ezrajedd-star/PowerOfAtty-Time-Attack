@@ -83,11 +83,12 @@ service cloud.firestore {
 
     function validEntryFields(d) {
       return d.keys().hasAll(['carNumber', 'driverName', 'car', 'class', 'isHidden', 'laps', 'updatedAt'])
-        && d.keys().hasOnly(['carNumber', 'driverName', 'car', 'class', 'isHidden', 'laps', 'touchedLaps', 'updatedAt'])
+        && d.keys().hasOnly(['carNumber', 'driverName', 'car', 'class', 'attyCar', 'isHidden', 'laps', 'touchedLaps', 'updatedAt'])
         && str(d.carNumber, 1, 10)
         && str(d.driverName, 1, 60)
         && str(d.car, 0, 60)
         && validClass(d.class)
+        && (!('attyCar' in d) || d.attyCar is bool)
         && d.isHidden is bool
         && d.laps is map
         && (!('touchedLaps' in d) || (d.touchedLaps is list && d.touchedLaps.size() <= 4))
@@ -170,6 +171,19 @@ service cloud.firestore {
         // Entries are hidden, not deleted; deleting is the admin's event reset.
         allow delete: if isAdmin();
       }
+    }
+
+    // ---------- pre-registered drivers & cars: staff read, only the admin writes ----------
+    match /roster/{id} {
+      allow read: if isAdmin() || isOperator();
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['driverName', 'car', 'attyCar', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['driverName', 'car', 'attyCar', 'updatedAt'])
+        && str(request.resource.data.driverName, 1, 60)
+        && str(request.resource.data.car, 0, 60)
+        && request.resource.data.attyCar is bool
+        && request.resource.data.updatedAt == request.time;
     }
 
     // ---------- track records: everyone reads, only the admin writes ----------

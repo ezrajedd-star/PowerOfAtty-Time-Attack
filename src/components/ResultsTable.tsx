@@ -81,13 +81,13 @@ export default function ResultsTable({
 
               {/* Mobile: # + driver, then car/class/lap on a second line */}
               <span className="min-w-0 md:hidden">
-                <span className="block break-words text-base font-bold leading-tight text-white">
+                <span className={`block break-words text-base font-bold leading-tight ${r.entry.attyCar ? 'text-gold' : 'text-white'}`}>
                   <span className="mr-1.5 text-muted">#{r.entry.carNumber}</span>
                   {r.entry.driverName}
                 </span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
                   {showClass && <ClassBadge cls={r.entry.class} />}
-                  {r.entry.car && <span>{r.entry.car}</span>}
+                  {r.entry.car && <span className={r.entry.attyCar ? 'text-gold' : ''}>{r.entry.car}</span>}
                   {r.best && !bestLapsOnly && <span className="font-semibold">{lapLabel(r.best)}</span>}
                   {!bestLapsOnly && <span>{r.lapsRun} {r.lapsRun === 1 ? 'lap' : 'laps'}</span>}
                 </span>
@@ -103,8 +103,8 @@ export default function ResultsTable({
 
               {/* Desktop columns */}
               <span className="hidden font-bold text-muted md:block">{r.entry.carNumber}</span>
-              <span className="hidden min-w-0 break-words font-bold text-white md:block">{r.entry.driverName}</span>
-              <span className="hidden min-w-0 truncate text-chrome md:block">{r.entry.car}</span>
+              <span className={`hidden min-w-0 break-words font-bold md:block ${r.entry.attyCar ? 'text-gold' : 'text-white'}`}>{r.entry.driverName}</span>
+              <span className={`hidden min-w-0 truncate md:block ${r.entry.attyCar ? 'text-gold' : 'text-chrome'}`}>{r.entry.car}</span>
               {showClass && (
                 <span className="hidden md:block">
                   <ClassBadge cls={r.entry.class} />

@@ -11,6 +11,7 @@ import { ROTA_2025_EVENT, ROTA_2025_RESULTS } from '../seed/rotaTimeAttack2025';
 import type { PublicConfig, RaceEvent } from '../types';
 import { formatEventDate } from './EventHeader';
 import ResetEventDialog from './ResetEventDialog';
+import RosterAdmin from './RosterAdmin';
 import { btn, ConfirmDialog, ErrorText, errorMessage, inputClass, Modal } from './ui';
 
 const label = 'mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted';
@@ -39,6 +40,7 @@ export default function AdminPanel({ config }: { config: PublicConfig | null }) 
           ))}
         </ul>
       </section>
+      <RosterAdmin currentEventId={config?.currentEventId ?? null} />
       <HistoricalData onChanged={reload} />
     </div>
   );

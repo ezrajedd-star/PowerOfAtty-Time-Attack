@@ -87,7 +87,7 @@ export default function Ledger({
                 <div className="flex items-baseline gap-2">
                   <span className="tnum w-14 shrink-0 text-[11px] text-subtle">{clock(lap.enteredAt)}</span>
                   <span className="tnum font-bold text-white">#{entry.carNumber}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-chrome">{entry.driverName}</span>
+                  <span className={`min-w-0 flex-1 truncate text-sm ${entry.attyCar ? 'text-gold' : 'text-chrome'}`}>{entry.driverName}</span>
                   <span className="tnum shrink-0 text-[11px] font-bold text-muted">S{lap.session} L{lap.lapNumber}</span>
                 </div>
                 <div className="mt-0.5 flex items-center gap-2 pl-16 lg:pl-0">

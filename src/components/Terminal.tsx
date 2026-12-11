@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Eye, EyeOff, Lock, Pencil, Play, Radio, Search, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Eye, EyeOff, Lock, Pencil, Play, Radio, Search, Star, Trash2, UserPlus, X } from 'lucide-react';
 import { CLASSES, type CarClass } from '../lib/classes';
 import { findEntry, norm, suggestEntries } from '../lib/entries';
+import { suggestRoster } from '../lib/roster';
+import { useRoster } from '../hooks/useRoster';
 import {
   excludeLapChanges, lapsInSession, lapViews, LAPS_PER_SESSION, nextLapNumber, sessionsNeedingExclusion, bestLap, type LapView,
 } from '../lib/standings';
@@ -10,7 +12,7 @@ import {
   createEntry, createEntryWithLap, deleteLap, newId, saveLap, setEntryHidden, setLapsExcluded, setOnTrack, startNextSession,
   updateEntryDetails, type EntryDetails,
 } from '../data';
-import type { Entry, Lap, LapStatus, RaceEvent, Role } from '../types';
+import type { Entry, Lap, LapStatus, RaceEvent, Role, RosterItem } from '../types';
 import Ledger, { type FailedInput } from './Ledger';
 import LapsBySession from './LapsBySession';
 import { PenaltyStepper, TimeFields } from './TimeInput';
@@ -26,10 +28,14 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
   const [driverName, setDriverName] = useState('');
   const [car, setCar] = useState('');
   const [cls, setCls] = useState<CarClass | null>(null);
+  const [attyCar, setAttyCar] = useState(false);
+  const carNumberRef = useRef<HTMLInputElement>(null);
+  const { roster } = useRoster(role === 'admin' || role === 'operator');
   const [suggestFor, setSuggestFor] = useState<'carNumber' | 'driverName' | null>(null);
 
   const matched = cls ? findEntry(entries, { carNumber, driverName, class: cls }) : undefined;
   const entry = matched ?? null;
+  const shownAtty = entry ? entry.attyCar : attyCar;
 
   // ---- session / lap ----
   const [sessionPick, setSessionPick] = useState<number | null>(null);
@@ -73,8 +79,19 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
     setDriverName(e.driverName);
     setCar(e.car);
     setCls(e.class);
+    setAttyCar(e.attyCar);
     setSuggestFor(null);
     focusSeconds();
+  };
+
+  /** A pre-registered driver: fills driver, car and gold; car # and class are still to pick. */
+  const pickRoster = (r: RosterItem) => {
+    setDriverName(r.driverName);
+    setCar(r.car);
+    setAttyCar(r.attyCar);
+    setSuggestFor(null);
+    if (!carNumber.trim()) setTimeout(() => carNumberRef.current?.focus(), 30);
+    else focusSeconds();
   };
 
   const clearEntry = () => {
@@ -82,6 +99,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
     setDriverName('');
     setCar('');
     setCls(null);
+    setAttyCar(false);
     setSeconds('');
     setPenalty(0);
     setShowTimeError(false);
@@ -90,7 +108,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
   const fail = (e: unknown) => setToast({ kind: 'error', text: errorMessage(e) });
 
   const detailsReady = carNumber.trim() !== '' && driverName.trim() !== '' && cls !== null;
-  const details = (): EntryDetails => ({ carNumber, driverName, car, class: cls! });
+  const details = (): EntryDetails => ({ carNumber, driverName, car, class: cls!, attyCar });
 
   const save = (status: LapStatus) => {
     if (!canEdit) return;
@@ -149,6 +167,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
   const onTrackEntry = event.onTrack ? entries.find(e => e.id === event.onTrack!.entryId) : undefined;
 
   const suggestions = suggestFor ? suggestEntries(entries, suggestFor, suggestFor === 'carNumber' ? carNumber : driverName) : [];
+  const rosterSuggestions = suggestFor === 'driverName' ? suggestRoster(roster, entries, driverName, Math.max(2, 7 - suggestions.length)) : [];
   const views = useMemo(() => (entry ? lapViews(entry.laps) : []), [entry]);
   const needs = entry ? sessionsNeedingExclusion(entry.laps) : [];
 
@@ -280,6 +299,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
             <label>
               <span className={label}>Car #</span>
               <input
+                ref={carNumberRef}
                 value={carNumber}
                 onChange={e => { setCarNumber(e.target.value.slice(0, 10)); setSuggestFor('carNumber'); }}
                 onFocus={() => setSuggestFor('carNumber')}
@@ -305,10 +325,22 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
               />
             </label>
             <label>
-              <span className={label}>Car</span>
-              <input value={car} onChange={e => setCar(e.target.value.slice(0, 60))} placeholder="e.g. Civic EK" className={`${inputClass} h-10 xl:[@media(min-height:680px)]:h-11 xl:[@media(min-height:820px)]:h-12`} disabled={!canEdit} />
+              <span className={`${label} flex items-center justify-between gap-1`}>
+                Car
+                <button
+                  type="button"
+                  onClick={() => setAttyCar(v => !v)}
+                  disabled={!canEdit || !!entry}
+                  title={entry ? 'Use Edit to change an existing entry' : "Mark as a car once owned by Atty. Jed Neri (shown in gold)"}
+                  aria-pressed={shownAtty}
+                  className={`-my-1 flex items-center gap-0.5 rounded px-1 normal-case tracking-normal ${shownAtty ? 'text-gold' : 'text-subtle enabled:hover:text-chrome'}`}
+                >
+                  <Star size={11} fill={shownAtty ? 'currentColor' : 'none'} /> Atty car
+                </button>
+              </span>
+              <input value={car} onChange={e => setCar(e.target.value.slice(0, 60))} placeholder="e.g. Civic EK" className={`${inputClass} ${shownAtty ? 'text-gold!' : ''} h-10 xl:[@media(min-height:680px)]:h-11 xl:[@media(min-height:820px)]:h-12`} disabled={!canEdit} />
             </label>
-            {suggestions.length > 0 && (
+            {(suggestions.length > 0 || rosterSuggestions.length > 0) && (
               <ul className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-panel-2 shadow-2xl">
                 {suggestions.map(sg => (
                   <li key={sg.id}>
@@ -323,6 +355,24 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
                         {sg.car && <span className="block text-xs text-muted">{sg.car}</span>}
                       </span>
                       <ClassBadge cls={sg.class} />
+                    </button>
+                  </li>
+                ))}
+                {rosterSuggestions.length > 0 && (
+                  <li className="border-t border-line px-3 pb-0.5 pt-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">Pre-registered</li>
+                )}
+                {rosterSuggestions.map(r => (
+                  <li key={r.id}>
+                    <button
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={() => pickRoster(r)}
+                      className="flex min-h-11 w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-line"
+                    >
+                      <UserPlus size={16} className="w-12 shrink-0 text-muted" />
+                      <span className="min-w-0 flex-1">
+                        <span className={`block font-semibold ${r.attyCar ? 'text-gold' : 'text-white'}`}>{r.driverName}</span>
+                        <span className={`block text-xs ${r.attyCar ? 'text-gold' : 'text-muted'}`}>{r.car || 'Car not set yet'}</span>
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -496,7 +546,7 @@ export default function Terminal({ event, entries, role }: { event: RaceEvent; e
           event={event}
           entry={entry}
           entries={entries}
-          onSaved={d => { setCarNumber(d.carNumber); setDriverName(d.driverName); setCar(d.car); setCls(d.class); }}
+          onSaved={d => { setCarNumber(d.carNumber); setDriverName(d.driverName); setCar(d.car); setCls(d.class); setAttyCar(!!d.attyCar); }}
           onClose={() => setEditDetails(false)}
         />
       )}
@@ -610,7 +660,7 @@ function EditDetailsDialog({
   onSaved: (d: EntryDetails) => void;
   onClose: () => void;
 }) {
-  const [d, setD] = useState<EntryDetails>({ carNumber: entry.carNumber, driverName: entry.driverName, car: entry.car, class: entry.class });
+  const [d, setD] = useState<EntryDetails>({ carNumber: entry.carNumber, driverName: entry.driverName, car: entry.car, class: entry.class, attyCar: entry.attyCar });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const duplicate = entries.find(e => e.id !== entry.id && findEntry([e], d));
@@ -638,6 +688,10 @@ function EditDetailsDialog({
           <label><span className={label}>Driver</span><input className={inputClass} value={d.driverName} onChange={e => setD({ ...d, driverName: e.target.value.slice(0, 60) })} /></label>
         </div>
         <label className="block"><span className={label}>Car</span><input className={inputClass} value={d.car} onChange={e => setD({ ...d, car: e.target.value.slice(0, 60) })} /></label>
+        <label className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 ${d.attyCar ? 'border-gold/70 bg-gold/10' : 'border-line bg-bg'}`}>
+          <input type="checkbox" className="h-5 w-5 accent-[#E8C252]" checked={!!d.attyCar} onChange={e => setD({ ...d, attyCar: e.target.checked })} />
+          <span className={`text-sm font-semibold ${d.attyCar ? 'text-gold' : 'text-chrome'}`}>Former Atty. Jed Neri car <span className="font-normal text-muted">(name and car shown in gold)</span></span>
+        </label>
         <div className="grid grid-cols-3 gap-1.5">
           {CLASSES.map(c => (
             <button key={c} onClick={() => setD({ ...d, class: c })} className={`h-11 rounded-lg border text-sm font-bold uppercase ${d.class === c ? 'border-white bg-white text-black' : 'border-line bg-bg text-chrome'}`}>{c}</button>
@@ -735,7 +789,7 @@ function EntryList({
                   className={`flex h-[22px] min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left hover:bg-panel-2 ${selectedId === e.id ? 'bg-panel-2 ring-1 ring-chrome/40' : ''}`}
                 >
                   <span className="tnum w-8 shrink-0 text-sm font-bold text-white">#{e.carNumber}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm">{e.driverName}</span>
+                  <span className={`min-w-0 flex-1 truncate text-sm ${e.attyCar ? 'text-gold' : ''}`}>{e.driverName}</span>
                   {pending.length > 0 && <AlertTriangle size={13} className="shrink-0 text-amber-300" aria-label="Choose a lap to exclude" />}
                 </button>
                 {e.isHidden && onShow && (

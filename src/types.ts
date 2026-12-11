@@ -21,7 +21,17 @@ export interface Entry {
   car: string;
   class: CarClass;
   isHidden: boolean;
+  /** A car once owned by Atty. Jed Neri: shown in gold. */
+  attyCar: boolean;
   laps: Record<string, Lap>;
+}
+
+/** A pre-registered driver (and car, if known), reused across events. */
+export interface RosterItem {
+  id: string;
+  driverName: string;
+  car: string;
+  attyCar: boolean;
 }
 
 export interface OnTrack {

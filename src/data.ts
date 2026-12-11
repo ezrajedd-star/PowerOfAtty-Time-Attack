@@ -1,7 +1,8 @@
 // Firestore reads and writes. Shape:
 //   config/public                      { currentEventId, passwordVersion }
 //   events/{eventId}                   { name, date, venue, status, sessionCount, onTrack, bestLapsOnly?, createdAt, updatedAt }
-//   events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, isHidden, laps: {lapId: Lap}, touchedLaps, updatedAt }
+//   events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, attyCar?, isHidden, laps: {lapId: Lap}, touchedLaps, updatedAt }
+//   roster/{id}                        { driverName, car, attyCar, updatedAt }   (admin writes, staff read)
 //   records/{recordId}                 { driver, car, timeMs, year, class, isHidden, updatedAt }   (admin only)
 // touchedLaps lists the lap ids a write changed; firestore.rules validates exactly those laps.
 import {
@@ -14,7 +15,7 @@ import type { TrackRecord } from './lib/records';
 import { secondsTextToMs } from './lib/records';
 import { KARTZONE_TOP_30 } from './seed/kartzoneRecords';
 import { ROTA_2025_EVENT, ROTA_2025_RESULTS } from './seed/rotaTimeAttack2025';
-import type { Entry, Lap, PublicConfig, RaceEvent } from './types';
+import type { Entry, Lap, PublicConfig, RaceEvent, RosterItem } from './types';
 
 export function toEvent(id: string, d: DocumentData): RaceEvent {
   return {
@@ -38,6 +39,7 @@ export function toEntry(id: string, d: DocumentData): Entry {
     car: String(d.car ?? ''),
     class: isCarClass(d.class) ? d.class : 'Street',
     isHidden: !!d.isHidden,
+    attyCar: d.attyCar === true,
     laps: (d.laps ?? {}) as Record<string, Lap>,
   };
 }
@@ -81,6 +83,8 @@ export interface EntryDetails {
   driverName: string;
   car: string;
   class: CarClass;
+  /** Former Atty Jed Neri car (gold). Left out = unchanged / not one. */
+  attyCar?: boolean;
 }
 
 export function cleanDetails(d: EntryDetails): EntryDetails {
@@ -89,6 +93,7 @@ export function cleanDetails(d: EntryDetails): EntryDetails {
     driverName: d.driverName.trim().replace(/\s+/g, ' ').slice(0, 60),
     car: d.car.trim().replace(/\s+/g, ' ').slice(0, 60),
     class: d.class,
+    ...(d.attyCar !== undefined ? { attyCar: d.attyCar } : {}),
   };
 }
 
@@ -197,6 +202,58 @@ export async function resetEventEntries(eventId: string) {
     await batch.commit();
   }
   await updateDoc(eventRef(eventId), { onTrack: null, updatedAt: serverTimestamp() });
+}
+
+// ---------- pre-registered drivers & cars (admin writes, staff read) ----------
+
+export interface RosterDetails {
+  driverName: string;
+  car: string;
+  attyCar: boolean;
+}
+
+function cleanRoster(d: RosterDetails) {
+  return {
+    driverName: d.driverName.trim().replace(/\s+/g, ' ').slice(0, 60),
+    car: d.car.trim().replace(/\s+/g, ' ').slice(0, 60),
+    attyCar: d.attyCar,
+  };
+}
+
+export function listenRoster(cb: (r: RosterItem[]) => void, onError: (e: Error) => void) {
+  return onSnapshot(
+    collection(db, 'roster'),
+    snap =>
+      cb(
+        snap.docs
+          .map(d => {
+            const x = d.data();
+            return { id: d.id, driverName: String(x.driverName ?? ''), car: String(x.car ?? ''), attyCar: x.attyCar === true };
+          })
+          .sort((a, b) => a.driverName.localeCompare(b.driverName) || a.car.localeCompare(b.car)),
+      ),
+    onError,
+  );
+}
+
+export async function addRosterItems(items: RosterDetails[]) {
+  for (let i = 0; i < items.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const it of items.slice(i, i + 400)) batch.set(doc(db, 'roster', newId()), { ...cleanRoster(it), updatedAt: serverTimestamp() });
+    await batch.commit();
+  }
+}
+
+export async function updateRosterItem(id: string, details: RosterDetails) {
+  await updateDoc(doc(db, 'roster', id), { ...cleanRoster(details), updatedAt: serverTimestamp() });
+}
+
+export async function deleteRosterItems(ids: string[]) {
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const id of ids.slice(i, i + 400)) batch.delete(doc(db, 'roster', id));
+    await batch.commit();
+  }
 }
 
 // ---------- track records (admin edits, everyone reads) ----------

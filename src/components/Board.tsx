@@ -41,6 +41,7 @@ export default function Board({ event, entries, isStaff, canEdit }: { event: Rac
   const board = useBoard(entries);
   const flash = useImproved(event.id, entries, board);
   const hidden = entries.filter(e => e.isHidden);
+  const anyAtty = entries.some(e => e.attyCar && !e.isHidden);
 
   const overallHighlights: Highlights = useMemo(
     () => ({
@@ -72,6 +73,7 @@ export default function Board({ event, entries, isStaff, canEdit }: { event: Rac
         <p className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-muted">
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-fastest" /> Fastest</span>
           {tab === 'overall' && <span className="flex items-center gap-1.5"><span className="font-bold text-fastest">0:00.000</span> Class best</span>}
+          {anyAtty && <span className="font-bold text-gold" title="A car once owned by Atty. Jed Neri">Gold · Atty's car</span>}
           <span>{event.bestLapsOnly ? 'Official best laps' : 'Tap a row for laps'}</span>
         </p>
       </div>

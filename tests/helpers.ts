@@ -20,5 +20,5 @@ export function lap(session: number, lapNumber: number, timeMs: number | 'DNF' |
 export function entry(id: string, carNumber: string, driverName: string, cls: CarClass, laps: Lap[] = [], extra: Partial<Entry> = {}): Entry {
   const map: Record<string, Lap> = {};
   for (const l of laps) map[`${id}-s${l.session}l${l.lapNumber}-${seq++}`] = l;
-  return { id, carNumber, driverName, car: 'Car', class: cls, isHidden: false, laps: map, ...extra };
+  return { id, carNumber, driverName, car: 'Car', class: cls, isHidden: false, attyCar: false, laps: map, ...extra };
 }

@@ -62,8 +62,8 @@ export function OnTrackBanner({ event, entries, large = false }: { event: RaceEv
       </span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <span className="tnum">#{entry.carNumber}</span>
-        <span className="normal-case">{entry.driverName}</span>
-        {entry.car && <span className="font-semibold normal-case text-white/80">{entry.car}</span>}
+        <span className={`normal-case ${entry.attyCar ? 'text-gold' : ''}`}>{entry.driverName}</span>
+        {entry.car && <span className={`font-semibold normal-case ${entry.attyCar ? 'text-gold' : 'text-white/80'}`}>{entry.car}</span>}
         <ClassBadge cls={entry.class} size={large ? 'lg' : 'sm'} />
         <span className="text-white/80">Session {event.onTrack.session}</span>
       </span>

@@ -26,6 +26,7 @@ Competitors and spectators open the site on their phones and watch results updat
   - Each row shows the gap to the leader and the interval to the car ahead; tied rows show `+0.000`.
   - Entries without a counting lap go last, unranked, shown as `NO TIME`, `DNF` or `DNS`.
 - **Hidden entries** (disqualified) are not ranked and viewers don't see them. Operators see them greyed out with a **Show** button.
+- **Atty cars:** cars once owned by Atty. Jed Neri have their driver and car shown in **gold**, on the results, the big screen, the On Track banner and the terminal. A "Gold · Atty's car" key appears whenever one is entered.
 
 ## Using the app
 
@@ -52,7 +53,7 @@ Competitors and spectators open the site on their phones and watch results updat
 2. Open **Input Terminal**. On a laptop or tablet it fits one screen with no page scrolling: the **ledger** on the left, the input form in the middle, and (on wide screens) the selected entry's laps and the entry list on the right. On a phone the form comes first and the ledger sits under it.
    - **Ledger:** every lap input of the event, newest first, from every operator. Each row shows the time it was entered, car, driver, class, session and lap, the time (with any penalty), and whether it is **in the results**: ✓ *Best lap* or ✓ *Included*, or ✗ with the reason (*Excluded*, *4th lap: pick one to exclude*, *DNF*, *DNS*, *Hidden entry*). *Sending…* means the save hasn't reached the server yet (for example on patchy Wi-Fi); a red **Not saved** row means the server refused it. Tap a row to open that lap and fix it.
    - **Session:** defaults to the latest. Tap an earlier session to correct it. **Start Session N+1** asks for confirmation first.
-   - **Entry:** type a car number or driver and pick a suggestion to fill all four fields. A new combination becomes a new entry when you save its first lap (or tap **Add without lap**). **Edit** changes details and warns about duplicates; **Hide/Show** disqualifies or restores an entry.
+   - **Entry:** type a car number or driver and pick a suggestion to fill all four fields. Drivers the admin pre-registered show under **Pre-registered**: picking one fills the driver, the car (if known) and the gold flag, then jumps to Car # so only car number and class are left. A new combination becomes a new entry when you save its first lap (or tap **Add without lap**). The ☆ **Atty car** toggle by the Car label marks a new entry gold. **Edit** changes details (including the gold flag) and warns about duplicates; **Hide/Show** disqualifies or restores an entry.
    - **Time:**
      - The minutes box is pre-filled with `0`. The seconds box is focused, with a decimal keypad.
      - `45.123` saves `0:45.123`, `45.1` saves `0:45.100`, and `1:02.345` typed in the seconds box works too.
@@ -75,6 +76,7 @@ Sign in with **Admin sign-in (Google)** (small link at the bottom) using the adm
   - **Kartzone top 30 track records** into the Records tab.
   - **Power of Atty by Rota Time Attack (2025)** as a finalized past event (`bestLapsOnly`), one lap per class entry. The current event doesn't change.
 - **Records tab:** Add record, and Edit, Hide/Show or Delete each record. Hidden records stay listed for the admin, greyed out, but viewers don't see them and they aren't ranked.
+- **Drivers & cars** (pre-registration, kept across events): paste a list, one driver per line, `Name, Car`, `Name - Car` or tab-separated (a spreadsheet paste works). The car is optional, for drivers who don't know yet. End a line with `*` for an Atty car. Repeats (same driver and car) are skipped. Tap a row's ☆ to mark or unmark it gold: matching entries (same driver and car) in the current event change too. Each row can be edited or removed; **Clear list** empties it.
 - **Reset data:** deletes one event's entries and laps.
   - It offers a JSON backup download first and asks twice; the final button is locked for 3 seconds.
   - The event itself and all other events are kept.
@@ -127,12 +129,13 @@ config/public                      { currentEventId, passwordVersion }       pub
 secrets/*                          operator password hash, login rate-limit  no client access
 events/{eventId}                   { name, date, venue, status: "open"|"final", sessionCount,
                                      onTrack: { entryId, session } | null, bestLapsOnly?, createdAt, updatedAt }
-events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, isHidden,
+events/{eventId}/entries/{entryId} { carNumber, driverName, car, class, attyCar?, isHidden,
                                      laps: { [lapId]: { session, lapNumber, status, timeMs, penaltySec,
                                                         excluded, enteredAt } },
                                      touchedLaps: [lapId, ...], updatedAt }
 records/{recordId}                 { driver, car, timeMs, year | null, class, isHidden, updatedAt }
                                                                              public read; admin write
+roster/{id}                        { driverName, car, attyCar, updatedAt }   staff read; admin write
 ```
 
 - Record classes are free text: the track records use their own names (Open, Proto, Modified, ...), not the six event classes.
