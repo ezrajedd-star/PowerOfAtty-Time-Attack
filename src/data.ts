@@ -201,7 +201,8 @@ export async function resetEventEntries(eventId: string) {
     for (const d of snap.docs.slice(i, i + 400)) batch.delete(d.ref);
     await batch.commit();
   }
-  await updateDoc(eventRef(eventId), { onTrack: null, updatedAt: serverTimestamp() });
+  // Back to the state of a new event: no session started yet, nothing on track.
+  await updateDoc(eventRef(eventId), { sessionCount: 0, onTrack: null, updatedAt: serverTimestamp() });
 }
 
 // ---------- pre-registered drivers & cars (admin writes, staff read) ----------

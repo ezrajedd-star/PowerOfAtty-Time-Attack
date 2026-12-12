@@ -56,7 +56,7 @@ export default function ResetEventDialog({
                 This deletes all <b>{entries.length}</b> entries and <b>{laps}</b> laps of <b>{event.name}</b>.
               </p>
               <p className="font-bold uppercase text-red-bright">You cannot get the data back after a reset.</p>
-              <p className="text-muted">Kept: the event itself (name, date, venue, sessions) and every other event.</p>
+              <p className="text-muted">The sessions start over: the event goes back to Session 1 not yet started, like a new event. Kept: the event itself (name, date, venue) and every other event.</p>
             </div>
           ) : (
             <p className="text-sm">All entries and laps of {event.name} will be permanently deleted.</p>

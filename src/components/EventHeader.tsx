@@ -12,13 +12,13 @@ export function StatusBadge({ event, large = false }: { event: RaceEvent; large?
   const size = large ? 'px-4 py-2 text-[2.2vh]' : 'px-2.5 py-1 text-xs';
   if (event.status === 'final') {
     return (
-      <span className={`inline-flex items-center gap-1.5 rounded-md border border-chrome/60 bg-white font-bold uppercase tracking-widest text-black ${size}`}>
+      <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-chrome/60 bg-white font-bold uppercase tracking-widest text-black ${size}`}>
         <Flag size={large ? 22 : 13} /> Final results
       </span>
     );
   }
   return (
-    <span className={`inline-flex items-center gap-2 rounded-md bg-red font-bold uppercase tracking-widest text-white ${size}`}>
+    <span className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md bg-red font-bold uppercase tracking-widest text-white ${size}`}>
       <span className={`pulse-dot rounded-full bg-white ${large ? 'h-3 w-3' : 'h-2 w-2'}`} />
       {event.sessionCount > 0 ? `Live · Session ${event.sessionCount}` : 'Live · Starting soon'}
     </span>

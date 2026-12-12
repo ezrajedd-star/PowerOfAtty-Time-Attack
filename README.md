@@ -77,7 +77,7 @@ Sign in with **Admin sign-in (Google)** (small link at the bottom) using the adm
   - **Power of Atty by Rota Time Attack (2025)** as a finalized past event (`bestLapsOnly`), one lap per class entry. The current event doesn't change.
 - **Records tab:** Add record, and Edit, Hide/Show or Delete each record. Hidden records stay listed for the admin, greyed out, but viewers don't see them and they aren't ranked.
 - **Drivers & cars** (pre-registration, kept across events): paste a list, one driver per line, `Name, Car`, `Name - Car` or tab-separated (a spreadsheet paste works). The car is optional, for drivers who don't know yet. End a line with `*` for an Atty car. Repeats (same driver and car) are skipped. Tap a row's ☆ to mark or unmark it gold: matching entries (same driver and car) in the current event change too. Each row can be edited or removed; **Clear list** empties it.
-- **Reset data:** deletes one event's entries and laps.
+- **Reset data:** deletes one event's entries and laps, clears On Track and starts the sessions over (back to "Starting soon"; an operator taps **Start Session 1**).
   - It offers a JSON backup download first and asks twice; the final button is locked for 3 seconds.
   - The event itself and all other events are kept.
 
