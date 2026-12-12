@@ -49,7 +49,11 @@ function devApi(env: Record<string, string>): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
+  // Shown in Admin, to tell which version a device is running.
+  const sha = (process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev').slice(0, 7);
+  const built = new Date().toISOString().slice(0, 16).replace('T', ' ');
   return {
+    define: { __APP_VERSION__: JSON.stringify(`${sha} · built ${built} UTC`) },
     plugins: [
       react(),
       tailwindcss(),

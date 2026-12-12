@@ -42,6 +42,7 @@ export default function AdminPanel({ config }: { config: PublicConfig | null }) 
       </section>
       <RosterAdmin currentEventId={config?.currentEventId ?? null} />
       <HistoricalData onChanged={reload} />
+      <p className="text-center text-[11px] text-subtle">App version {__APP_VERSION__}</p>
     </div>
   );
 }
@@ -332,7 +333,7 @@ function EventRow({ event, isCurrent, onChanged }: { event: RaceEvent; isCurrent
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog === 'reset' && <ResetLoader event={event} onClose={() => setDialog(null)} onError={setError} />}
+      {dialog === 'reset' && <ResetLoader event={event} onClose={() => { setDialog(null); onChanged(); }} onError={setError} />}
     </li>
   );
 }
